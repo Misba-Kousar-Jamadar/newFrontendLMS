@@ -1,15 +1,15 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "../pages/ems/home";
-import Bos from "../pages/ioncudos/configuration/bos/Bos";
-import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
-import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
+// import Bos from "../pages/ioncudos/configuration/bos/Bos";
+// import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
+// import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
 
 // import Masters from "../pages/ems/configuration/masters/mastersPage";
 // import UserRolePage from "../pages/ems/configuration/userRole/userRolePage";
 // import UserMasterPage from "../pages/ems/configuration/userMaster/userMasterPage";
 // import UserAccessPage from "../pages/ems/configuration/userAccess/userAccessPage";
 import DepartmentPage from "../pages/ems/configuration/departmentDetail/departmentPage";
-import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage";
+// import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage";
 // import ProgramTypePage from "../pages/ems/configuration/programType/programTypePage";
 // import ProgramPage from "../pages/ems/configuration/program/programPage";
 // import AcademicCalendarPage from "../pages/ems/academics/academicCalendar/academicCalendarPage";
@@ -110,20 +110,20 @@ export const EMSROUTE = [
     roles: [],
     subItems: [],
   },
-  {
-    name: "",
-    href: "/bos/add-existing",
-    element: AddExistingUser,
-    roles: [],
-    subItems: [],
-  },
-  {
-    name: "",
-    href: "/bos/add-new",
-    element: AddNewMember,
-    roles: [],
-    subItems: [],
-  },
+  // {
+  //   name: "",
+  //   href: "/bos/add-existing",
+  //   element: AddExistingUser,
+  //   roles: [],
+  //   subItems: [],
+  // },
+  // {
+  //   name: "",
+  //   href: "/bos/add-new",
+  //   element: AddNewMember,
+  //   roles: [],
+  //   subItems: [],
+  // },
 
   {
     name: "Configurations",
@@ -166,23 +166,24 @@ export const EMSROUTE = [
       //     ],
       //   },
       {
-        name: "Department1",
-        href: "department",
+        name: "Department",
+        href: "/department",
         roles: [],
         element: DepartmentPage,
+        subItems: [],
       },
-      {
-        name: "Bloom's Domain",
-        href: "bloom_domain",
-        roles: [],
-        element: BloomDomainPage,
-      },
-      {
-        name: "BoS Members",
-        href: "bos",
-        roles: [],
-        element: Bos
-      },
+      // {
+      //   name: "Bloom's Domain",
+      //   href: "bloom_domain",
+      //   roles: [],
+      //   element: BloomDomainPage,
+      // },
+      // {
+      //   name: "BoS Members",
+      //   href: "bos",
+      //   roles: [],
+      //   element: Bos
+      // },
 
       //   { name: "Program Type", href: "program_type", roles: [], element: ProgramTypePage },
       //   { name: "Program", href: "program", roles: [], element: ProgramPage },

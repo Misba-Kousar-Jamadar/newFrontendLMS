@@ -36,23 +36,22 @@ const renderRoutes = (
   parentPath: string = ""
 ): React.ReactNode => {
   return routes.map((route) => {
-    const fullPath = `${parentPath}/${route.href}`.replace(/\/+/g, "/");
+    // Build the full path - handle empty hrefs for parent routes
+    const fullPath = route.href ? `${parentPath}/${route.href}`.replace(/\/+/g, "/") : parentPath || "/";
+    
     return (
       <Route
         key={fullPath}
         path={fullPath}
         element={
           <ProtectedRoute
-            element={route.subItems ? <Outlet /> : <route.element />}
+            element={route.subItems && route.subItems.length > 0 ? <Outlet /> : <route.element />}
             roles={route.roles}
           />
         }
       >
-        {route.subItems && renderRoutes(route.subItems, fullPath)}
-        {route.subItems && route.subItems.length === 0 && (
-          <Route index element={<route.element />} />
-        )}
-
+        {/* Render nested subroutes */}
+        {route.subItems && route.subItems.length > 0 && renderRoutes(route.subItems, fullPath)}
       </Route>
     );
   });

@@ -56,8 +56,7 @@ export const useAuth = () => {
     if (authState && applicationRole !== role) {
       window.location.reload();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE)]);
+  }, [applicationRole, authState]);
 
   useEffect(() => {
     // Listener for LocalStorage changes
@@ -96,7 +95,8 @@ export const useAuth = () => {
     window.addEventListener("storage", handleStorageChange);
 
     // Effect to sync state with LocalStorage
-    if (authState && authState.access_token) {
+    // Token-based authentication disabled - just check if authState exists
+    if (authState) {
       LocalStorageHelper.setObject(AUTH_COOKIE_KEY, authState);
       LocalStorageHelper.setObject(AUTH_COOKIE_ORG_KEY, currentOrg);
       LocalStorageHelper.setObject(AUTH_COOKIE_OPTIONData_KEY, optionList);
@@ -120,19 +120,19 @@ export const useAuth = () => {
 
   const deptList = useCallback(async () => {
     try {
-      const response = await customApiCall<null, commonAPiResponse>(
-        ApiEndpoint.common_api.deportment_list,
-        "get",
-      );
-      if (response) {
-        // setUsers(response);
-        LocalStorageHelper.setObject(AUTH_COOKIE_Department_KEY, response);
-        // console.log("Fetched department list:", response);
-      } else {
-        // console.error("Failed to fetch department list.");
+      // This is a non-critical call, silently fail if the endpoint doesn't exist
+      if (ApiEndpoint.common_api.deportment_list) {
+        const response = await customApiCall<null, commonAPiResponse>(
+          ApiEndpoint.common_api.deportment_list,
+          "get",
+        );
+        if (response) {
+          LocalStorageHelper.setObject(AUTH_COOKIE_Department_KEY, response);
+        }
       }
     } catch (error) {
-      // console.error("Error occurred while fetching department list:", error);
+      // Silently fail - this is not critical for login
+      console.debug("Department list fetch is optional and may not be available");
     }
   }, [customApiCall]);
 

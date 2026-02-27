@@ -15,6 +15,8 @@ const axiosInstance = axios.create({
   },
 });
 
+console.log("API URL:", process.env.REACT_APP_API_URL);
+
 axiosInstance.interceptors.request.use(
   (config) => {
     if (!config.headers) {

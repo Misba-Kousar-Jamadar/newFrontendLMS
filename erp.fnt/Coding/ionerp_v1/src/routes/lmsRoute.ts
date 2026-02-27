@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage";
+//import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage"; !!
 
 /**
  * IonCUDOS Route Configuration
@@ -19,7 +19,7 @@ export const CUDOSROUTE = [
       {
         name: "Bloom's Domain",
         href: "/configuration/bloom_domain",
-        element: BloomDomainPage,
+        //element: BloomDomainPage, !!
         roles: [],
       },
     ],

@@ -57,7 +57,7 @@ export const useAuth = () => {
       window.location.reload();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE)]);
+   }, [LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE)]); 
 
   useEffect(() => {
     // Listener for LocalStorage changes
@@ -95,14 +95,14 @@ export const useAuth = () => {
 
     window.addEventListener("storage", handleStorageChange);
 
-    // Effect to sync state with LocalStorage
+    //Effect to sync state with LocalStorage
     if (authState && authState.access_token) {
       LocalStorageHelper.setObject(AUTH_COOKIE_KEY, authState);
       LocalStorageHelper.setObject(AUTH_COOKIE_ORG_KEY, currentOrg);
       LocalStorageHelper.setObject(AUTH_COOKIE_OPTIONData_KEY, optionList);
       LocalStorageHelper.setObject(AUTH_APPLICATION_ROLE, applicationRole);
     } else {
-      LocalStorageHelper.removeAll();
+      LocalStorageHelper.removeAll(); 
     }
 
     return () => {

@@ -1,0 +1,290 @@
+import React, { useState } from "react";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface LessonSlot {
+    id: number;
+    subject: string;
+    instructor: string;
+    room: string;
+    time: string;
+    type: "lecture" | "lab" | "tutorial" | "free";
+}
+
+interface CalendarCell {
+    day: string;
+    period: number;
+    slot: LessonSlot | null;
+}
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const PERIODS = [
+    { period: 1, time: "08:30 – 09:30" },
+    { period: 2, time: "09:30 – 10:30" },
+    { period: 3, time: "10:30 – 11:30" },
+    { period: 4, time: "11:30 – 12:30" },
+    { period: 5, time: "01:30 – 02:30" },
+    { period: 6, time: "02:30 – 03:30" },
+    { period: 7, time: "03:30 – 04:30" },
+];
+
+const SLOT_COLORS: Record<string, string> = {
+    lecture: "bg-blue-100 border-blue-400 text-blue-800",
+    lab: "bg-green-100 border-green-400 text-green-800",
+    tutorial: "bg-yellow-100 border-yellow-400 text-yellow-800",
+    free: "bg-gray-50 border-gray-200 text-gray-400",
+};
+
+// ─── Demo Timetable Data ──────────────────────────────────────────────────────
+const DEMO_TIMETABLE: Record<string, Record<number, LessonSlot>> = {
+    Monday: {
+        1: { id: 1, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 2, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "09:30 – 10:30", type: "lecture" },
+        4: { id: 3, subject: "DBMS Lab", instructor: "Dr. Priya N", room: "Lab-3", time: "11:30 – 12:30", type: "lab" },
+        5: { id: 4, subject: "OS Tutorial", instructor: "Prof. Mohan R", room: "CS-104", time: "01:30 – 02:30", type: "tutorial" },
+    },
+    Tuesday: {
+        1: { id: 5, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
+        3: { id: 6, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
+        5: { id: 7, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "01:30 – 02:30", type: "lab" },
+        6: { id: 8, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "02:30 – 03:30", type: "lab" },
+    },
+    Wednesday: {
+        2: { id: 9, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
+        3: { id: 10, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "10:30 – 11:30", type: "lecture" },
+        6: { id: 11, subject: "DS Tutorial", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "02:30 – 03:30", type: "tutorial" },
+        7: { id: 12, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "03:30 – 04:30", type: "lecture" },
+    },
+    Thursday: {
+        1: { id: 13, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 14, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "09:30 – 10:30", type: "lecture" },
+        4: { id: 15, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "11:30 – 12:30", type: "lab" },
+        5: { id: 16, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "01:30 – 02:30", type: "lab" },
+    },
+    Friday: {
+        1: { id: 17, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "08:30 – 09:30", type: "lecture" },
+        3: { id: 18, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
+        5: { id: 19, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "01:30 – 02:30", type: "lab" },
+        6: { id: 20, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "02:30 – 03:30", type: "lab" },
+        7: { id: 21, subject: "DBMS Tutorial", instructor: "Dr. Priya N", room: "CS-105", time: "03:30 – 04:30", type: "tutorial" },
+    },
+    Saturday: {
+        1: { id: 22, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 23, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
+    },
+};
+
+// ─── Component ────────────────────────────────────────────────────────────────
+const TimetableCalendarPage: React.FC = () => {
+    const [selectedSlot, setSelectedSlot] = useState<LessonSlot | null>(null);
+    const [selectedDay, setSelectedDay] = useState<string>("");
+    const [filters, setFilters] = useState({ department: "CSE", semester: "5", section: "A", batch: "2023-27" });
+
+    const handleSlotClick = (day: string, slot: LessonSlot | null) => {
+        if (slot) {
+            setSelectedDay(day);
+            setSelectedSlot(slot);
+        }
+    };
+
+    const closeModal = () => {
+        setSelectedSlot(null);
+        setSelectedDay("");
+    };
+
+    const getSlot = (day: string, period: number): LessonSlot | null => {
+        return DEMO_TIMETABLE[day]?.[period] || null;
+    };
+
+    return (
+        <div className="p-6">
+            {/* ── Page Header ── */}
+            <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold text-sm">
+                Timetable Calendar
+            </div>
+
+            <div className="border rounded-b-md bg-white p-4">
+                {/* ── Filters ── */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+                    <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Department</label>
+                        <select
+                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                            value={filters.department}
+                            onChange={(e) => setFilters({ ...filters, department: e.target.value })}
+                        >
+                            <option value="CSE">CSE</option>
+                            <option value="ISE">ISE</option>
+                            <option value="ECE">ECE</option>
+                            <option value="MECH">MECH</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Semester</label>
+                        <select
+                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                            value={filters.semester}
+                            onChange={(e) => setFilters({ ...filters, semester: e.target.value })}
+                        >
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Section</label>
+                        <select
+                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                            value={filters.section}
+                            onChange={(e) => setFilters({ ...filters, section: e.target.value })}
+                        >
+                            {["A", "B", "C", "D"].map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Batch</label>
+                        <select
+                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                            value={filters.batch}
+                            onChange={(e) => setFilters({ ...filters, batch: e.target.value })}
+                        >
+                            <option value="2023-27">2023-27</option>
+                            <option value="2022-26">2022-26</option>
+                            <option value="2021-25">2021-25</option>
+                        </select>
+                    </div>
+                </div>
+
+                {/* ── Legend ── */}
+                <div className="flex flex-wrap gap-3 mb-4">
+                    {(["lecture", "lab", "tutorial", "free"] as const).map((type) => (
+                        <div key={type} className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded border ${SLOT_COLORS[type]}`}>
+                            <span className="w-2 h-2 rounded-full bg-current opacity-70"></span>
+                            <span className="capitalize">{type}</span>
+                        </div>
+                    ))}
+                    <span className="text-xs text-gray-400 ml-2 self-center">Click a slot to view lesson schedule</span>
+                </div>
+
+                {/* ── Timetable Grid ── */}
+                <div className="overflow-x-auto rounded-lg border border-gray-200">
+                    <table className="w-full text-xs border-collapse">
+                        <thead>
+                            <tr className="bg-[#1f4e5f] text-white">
+                                <th className="border border-[#17404e] px-3 py-2.5 text-left font-semibold w-28">Period / Day</th>
+                                {DAYS.map((day) => (
+                                    <th key={day} className="border border-[#17404e] px-2 py-2.5 text-center font-semibold min-w-[130px]">{day}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {PERIODS.map(({ period, time }) => (
+                                <tr key={period} className={period % 2 === 0 ? "bg-gray-50" : "bg-white"}>
+                                    {/* Period label */}
+                                    <td className="border border-gray-200 px-3 py-2 font-medium text-gray-700 bg-gray-100 whitespace-nowrap">
+                                        <div className="font-semibold text-[#1f4e5f]">P{period}</div>
+                                        <div className="text-gray-400 text-[10px]">{time}</div>
+                                    </td>
+
+                                    {/* Day cells */}
+                                    {DAYS.map((day) => {
+                                        const slot = getSlot(day, period);
+                                        return (
+                                            <td key={day} className="border border-gray-200 p-1">
+                                                {slot ? (
+                                                    <button
+                                                        onClick={() => handleSlotClick(day, slot)}
+                                                        className={`w-full text-left rounded border px-2 py-1.5 transition-all hover:shadow-sm hover:scale-[1.02] cursor-pointer ${SLOT_COLORS[slot.type]}`}
+                                                    >
+                                                        <div className="font-semibold text-[11px] leading-tight truncate">{slot.subject}</div>
+                                                        <div className="text-[10px] mt-0.5 opacity-70 truncate">{slot.instructor}</div>
+                                                        <div className="text-[10px] opacity-60">{slot.room}</div>
+                                                    </button>
+                                                ) : (
+                                                    <div className="w-full h-10 rounded border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
+                                                        <span className="text-gray-300 text-[10px]">Free</span>
+                                                    </div>
+                                                )}
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* ── Summary ── */}
+                <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                        { label: "Total Lectures", value: "15", color: "bg-blue-50 border-blue-200 text-blue-700" },
+                        { label: "Lab Sessions", value: "8", color: "bg-green-50 border-green-200 text-green-700" },
+                        { label: "Tutorials", value: "4", color: "bg-yellow-50 border-yellow-200 text-yellow-700" },
+                        { label: "Free Periods", value: "15", color: "bg-gray-50 border-gray-200 text-gray-500" },
+                    ].map((stat) => (
+                        <div key={stat.label} className={`rounded-lg border px-4 py-3 ${stat.color}`}>
+                            <div className="text-xl font-bold">{stat.value}</div>
+                            <div className="text-xs mt-0.5 opacity-80">{stat.label}</div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            {/* ═══════════════════════════════════════════════════
+          MODAL — Lesson Schedule Details
+      ═══════════════════════════════════════════════════ */}
+            {selectedSlot && (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+                        {/* Header */}
+                        <div className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${selectedSlot.type === "lecture" ? "bg-blue-600" :
+                                selectedSlot.type === "lab" ? "bg-green-600" :
+                                    selectedSlot.type === "tutorial" ? "bg-yellow-500" : "bg-gray-500"
+                            } text-white`}>
+                            <div>
+                                <p className="font-semibold text-sm">{selectedSlot.subject}</p>
+                                <p className="text-xs opacity-80 capitalize">{selectedSlot.type} — {selectedDay}</p>
+                            </div>
+                            <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
+                        </div>
+
+                        {/* Body — Lesson Schedule Details */}
+                        <div className="p-5 space-y-3">
+                            <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                                {[
+                                    { label: "📚 Subject", value: selectedSlot.subject },
+                                    { label: "👤 Instructor", value: selectedSlot.instructor },
+                                    { label: "🏛️ Room / Venue", value: selectedSlot.room },
+                                    { label: "⏰ Time", value: selectedSlot.time },
+                                    { label: "📅 Day", value: selectedDay },
+                                    { label: "🏷️ Type", value: selectedSlot.type.charAt(0).toUpperCase() + selectedSlot.type.slice(1) },
+                                ].map(({ label, value }) => (
+                                    <div key={label} className="flex items-start gap-3">
+                                        <span className="text-xs text-gray-500 w-32 shrink-0">{label}</span>
+                                        <span className="text-sm font-medium text-gray-800">{value}</span>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Lesson notes / schedule */}
+                            <div>
+                                <p className="text-xs font-medium text-gray-600 mb-1">📝 Lesson Schedule / Notes</p>
+                                <div className="text-sm text-gray-700 bg-gray-50 rounded p-3 border text-xs leading-relaxed">
+                                    {selectedSlot.subject === "Web Technologies" ? (
+                                        <span>Topics covered: HTML5 semantics, CSS Grid & Flexbox, React component lifecycle, state management patterns. Assignment due: 28-Feb-2026.</span>
+                                    ) : (
+                                        <span>Refer to course plan for lecture topics. Materials are shared in the LMS portal under <em>Manage Share Materials</em>.</span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
+                            <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Close</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default TimetableCalendarPage;

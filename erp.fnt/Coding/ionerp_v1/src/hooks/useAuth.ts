@@ -57,7 +57,6 @@ export const useAuth = () => {
       window.location.reload();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE)]); 
   }, [applicationRole, authState]);
 
   useEffect(() => {
@@ -87,7 +86,7 @@ export const useAuth = () => {
           case AUTH_APPLICATION_ROLE:
             setApplicationRole(
               LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE) ??
-                "main",
+              "main",
             );
             break;
         }
@@ -96,8 +95,6 @@ export const useAuth = () => {
 
     window.addEventListener("storage", handleStorageChange);
 
-    //Effect to sync state with LocalStorage
-    if (authState && authState.access_token) {
     // Effect to sync state with LocalStorage
     // Token-based authentication disabled - just check if authState exists
     if (authState) {
@@ -106,7 +103,7 @@ export const useAuth = () => {
       LocalStorageHelper.setObject(AUTH_COOKIE_OPTIONData_KEY, optionList);
       LocalStorageHelper.setObject(AUTH_APPLICATION_ROLE, applicationRole);
     } else {
-      LocalStorageHelper.removeAll(); 
+      LocalStorageHelper.removeAll();
     }
 
     return () => {
@@ -151,6 +148,7 @@ export const useAuth = () => {
           token_type: "Bearer",
           first_name: "Demo",
           last_name: "User",
+          user_id: 1, // Demo user ID — used for API calls like received announcements
           org_data: [
             {
               label: "Demo Organization",

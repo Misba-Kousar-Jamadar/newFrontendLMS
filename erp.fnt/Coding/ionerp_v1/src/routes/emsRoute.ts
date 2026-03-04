@@ -1,15 +1,15 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "../pages/ems/home";
-import Bos from "../pages/ioncudos/configuration/bos/Bos";
-import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
-import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
+// import Bos from "../pages/ioncudos/configuration/bos/Bos";
+// import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
+// import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
 
 // import Masters from "../pages/ems/configuration/masters/mastersPage";
 // import UserRolePage from "../pages/ems/configuration/userRole/userRolePage";
 // import UserMasterPage from "../pages/ems/configuration/userMaster/userMasterPage";
 // import UserAccessPage from "../pages/ems/configuration/userAccess/userAccessPage";
 import DepartmentPage from "../pages/ems/configuration/departmentDetail/departmentPage";
-import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage";
+// import BloomDomainPage from "../pages/ioncudos/configuration/bloomDomain/bloomDomainPage";
 // import ProgramTypePage from "../pages/ems/configuration/programType/programTypePage";
 // import ProgramPage from "../pages/ems/configuration/program/programPage";
 // import AcademicCalendarPage from "../pages/ems/academics/academicCalendar/academicCalendarPage";
@@ -94,7 +94,13 @@ import { Outlet } from "react-router-dom";
 // import EligibilityListReport from "../pages/ems/reports/EligibilityListReport/EligibilityListReport";
 // import AnalysisReport from "../pages/ems/reports/AnalysisReport/AnalysisReport";
 import ChangePasswordPage from "../pages/changepassword";
-
+import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/importTopics/ManageTopicInstructor";
+import ManageShareMaterialsPage from "../pages/ems/manageshare/ManageShareMaterialsPage";
+import TimetableCalendarPage from "../pages/ems/timetableCalendar/TimetableCalendarPage";
+import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
+import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
+import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
+import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -110,20 +116,20 @@ export const EMSROUTE = [
     roles: [],
     subItems: [],
   },
-  {
-    name: "",
-    href: "/bos/add-existing",
-    element: AddExistingUser,
-    roles: [],
-    subItems: [],
-  },
-  {
-    name: "",
-    href: "/bos/add-new",
-    element: AddNewMember,
-    roles: [],
-    subItems: [],
-  },
+  // {
+  //   name: "",
+  //   href: "/bos/add-existing",
+  //   element: AddExistingUser,
+  //   roles: [],
+  //   subItems: [],
+  // },
+  // {
+  //   name: "",
+  //   href: "/bos/add-new",
+  //   element: AddNewMember,
+  //   roles: [],
+  //   subItems: [],
+  // },
 
   {
     name: "Configurations",
@@ -166,23 +172,24 @@ export const EMSROUTE = [
       //     ],
       //   },
       {
-        name: "Department1",
-        href: "department",
+        name: "Department",
+        href: "/department",
         roles: [],
         element: DepartmentPage,
+        subItems: [],
       },
-      {
-        name: "Bloom's Domain",
-        href: "bloom_domain",
-        roles: [],
-        element: BloomDomainPage,
-      },
-      {
-        name: "BoS Members",
-        href: "bos",
-        roles: [],
-        element: Bos
-      },
+      // {
+      //   name: "Bloom's Domain",
+      //   href: "bloom_domain",
+      //   roles: [],
+      //   element: BloomDomainPage,
+      // },
+      // {
+      //   name: "BoS Members",
+      //   href: "bos",
+      //   roles: [],
+      //   element: Bos
+      // },
 
       //   { name: "Program Type", href: "program_type", roles: [], element: ProgramTypePage },
       //   { name: "Program", href: "program", roles: [], element: ProgramPage },
@@ -192,6 +199,57 @@ export const EMSROUTE = [
       //     roles: [],
       //     element: CourseAllocation,
       //   },
+    ],
+  },
+
+  {
+    name: "LMS",
+    href: "",
+    element: Outlet,
+    roles: [],
+    subItems: [
+      {
+        name: "Manage Topic Instructor",
+        href: "manage-topic-instructor",
+        roles: [],
+        element: ManageTopicInstructor,
+      },
+      {
+        name: "Manage Share Materials",
+        href: "manage-share-materials",
+        roles: [],
+        element: ManageShareMaterialsPage,
+      },
+      {
+        name: "Timetable Calendar",
+        href: "timetable-calendar",
+        roles: [],
+        element: TimetableCalendarPage,
+      },
+      {
+        name: "Manage Quiz",
+        href: "manage-quiz",
+        roles: [],
+        element: ManageQuizPage,
+      },
+      {
+        name: "Receive Announcement",
+        href: "receive-announcement",
+        roles: [],
+        element: ReceiveAnnouncementPage,
+      },
+      {
+        name: "Send Announcement",
+        href: "send-announcement",
+        roles: [],
+        element: SendAnnouncementPage,
+      },
+      {
+        name: "Manage Assignment",
+        href: "manage-assignment",
+        roles: [],
+        element: ManageAssignmentPage,
+      },
     ],
   },
   // {

@@ -15,6 +15,23 @@ const DepartmentPage = () => {
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [confirmMessage, setConfirmMessage] = React.useState<string>("");
   const [editingData, setEditingData] = React.useState<Record<string, any> | null>(null);
+  
+  // Mock data for initial display - replace with API call when backend is ready
+  const [mockData] = React.useState([
+    {
+      department_id: 1,
+      dept_name: "Computer Science",
+      status: 1,
+      no_batch_dept: 0,
+    },
+    {
+      department_id: 2,
+      dept_name: "Electronics",
+      status: 1,
+      no_batch_dept: 0,
+    },
+  ]);
+
   const { responseData, addItem, editStateItem, addStateItem, refetch } = useAxios<
     {
       show_delete: number;
@@ -24,13 +41,13 @@ const DepartmentPage = () => {
     any
   >(ApiEndpoint.department.department_list, {
     method: "post",
-    loader: true,
+    loader: false,
     payload: {
       show_delete: 1,
       equal_or_not_equal: 0,
       no_batch: 1,
     },
-    shouldFetch: true,
+    shouldFetch: false,
   });
 
   const closeModalHandler = () => {
@@ -186,7 +203,11 @@ const DepartmentPage = () => {
 
         <DataTable
           columnDefs={columnDefs}
-          rowData={Array.isArray(responseData) ? responseData : []}
+          rowData={
+            Array.isArray(responseData) && responseData.length > 0
+              ? responseData
+              : mockData
+          }
           showAddButton={true}
           showExportButton={false}
           addButtonHandler={OpenModalHandler}

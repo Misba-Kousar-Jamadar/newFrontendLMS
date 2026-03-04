@@ -71,4 +71,15 @@ export const ApiEndpoint = {
     getTabledata: "comman_function/academic_batch_list",
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
+
+  topic: {
+    courseList: "/api/v1/topic/course_list",
+    sectionList: "/api/v1/topic/section_list",
+    importTopic: "/api/v1/topic/import_topic",
+    topicList: "/api/v1/topic/topic_list",
+    updateTopic: "/api/v1/topic/update_topic",
+    deleteTopic: "/api/v1/topic/delete_topic",
+  },
+
+
 } as const;

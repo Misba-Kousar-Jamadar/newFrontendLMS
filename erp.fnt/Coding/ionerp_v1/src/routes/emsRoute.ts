@@ -98,9 +98,14 @@ import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/importTopi
 import ManageShareMaterialsPage from "../pages/ems/manageshare/ManageShareMaterialsPage";
 import TimetableCalendarPage from "../pages/ems/timetableCalendar/TimetableCalendarPage";
 import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
+
+import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
+
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
+
+
 export const EMSROUTE = [
   {
     name: "Home",
@@ -220,6 +225,12 @@ export const EMSROUTE = [
         roles: [],
         element: ManageShareMaterialsPage,
       },
+      {
+  name: "Timetable",
+  href: "timetable",
+  roles: [],
+  element: TimetableListPage,
+},
       {
         name: "Timetable Calendar",
         href: "timetable-calendar",

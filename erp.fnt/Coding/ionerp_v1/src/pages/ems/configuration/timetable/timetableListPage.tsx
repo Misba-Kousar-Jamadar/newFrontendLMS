@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { api } from "../../../../services/api";
 
 const TimetableListPage: React.FC = () => {
  
@@ -11,14 +12,7 @@ const TimetableListPage: React.FC = () => {
 const [loading, setLoading] = useState(false);
 const [error, setError] = useState("");
 
-const [timetableData, setTimetableData] = useState([
-  { id: 1, day: "Monday", time: "9:00 - 10:00", subject: "Data Structures", faculty: "Dr. Rao", room: "C-101" },
-  { id: 2, day: "Monday", time: "10:00 - 11:00", subject: "DBMS", faculty: "Ms. Anita", room: "C-102" },
-  { id: 3, day: "Tuesday", time: "9:00 - 10:00", subject: "Operating Systems", faculty: "Dr. Kumar", room: "C-201" },
-  { id: 4, day: "Wednesday", time: "11:00 - 12:00", subject: "Computer Networks", faculty: "Mr. Suresh", room: "C-301" },
-  { id: 5, day: "Thursday", time: "2:00 - 3:00", subject: "Software Engineering", faculty: "Ms. Pooja", room: "C-105" },
-]);
-
+const [timetableData, setTimetableData] = useState<any[]>([]);
  const [selectedDepartment, setSelectedDepartment] = useState("");
 const [showEditPopup, setShowEditPopup] = useState(false);
 const [editingRow, setEditingRow] = useState<any>(null);
@@ -26,11 +20,31 @@ const [editingRow, setEditingRow] = useState<any>(null);
 const [selectedCourse, setSelectedCourse] = useState("");
 const [selectedSemester, setSelectedSemester] = useState("");
 const [selectedSection, setSelectedSection] = useState("");
+
+const fetchTimetable = async () => {
+  try {
+    setLoading(true);
+
+    const response = await api.get("/api/v1/timetable/timetables", {
+      params: {
+        term: selectedSemester || "1",
+        section: selectedSection || "A",
+      },
+    });
+
+    setTimetableData(response.data as any[]);
+  } catch (error) {
+    console.error("Error fetching timetable:", error);
+  } finally {
+    setLoading(false);
+  }
+};
+useEffect(() => {
+  fetchTimetable();
+}, []);
+
 const handleApply = () => {
-  console.log("Department:", selectedDepartment);
-  console.log("Course:", selectedCourse);
-  console.log("Semester:", selectedSemester);
-  console.log("Section:", selectedSection);
+  fetchTimetable();
 };
 
 
@@ -48,50 +62,81 @@ const handleApply = () => {
     {error}
   </div>
 )}
-      <h1 style={{ marginBottom: "20px" }}>Manage Timetable</h1>
+      <div style={{ marginBottom: "20px" }}>
+  <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600 }}>
+    📅 Timetable Management
+  </h1>
+  <p style={{ margin: "4px 0 0", color: "#6b7280", fontSize: "14px" }}>
+    View and manage class schedules for each department and semester.
+  </p>
+</div>
 
       {/* Filters */}
       <div style={filterCard}>
-        <select style={selectStyle} value={selectedDepartment} onChange={(e) => setSelectedDepartment(e.target.value)}>
-          <option value="">Select Department</option>
-          {departments.map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
-          ))}
-        </select>
+       <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Department
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedDepartment}
+    onChange={(e) => setSelectedDepartment(e.target.value)}
+  >
+    <option value="">Select Department</option>
+    {departments.map((d) => (
+      <option key={d.id} value={d.id}>{d.name}</option>
+    ))}
+  </select>
+</div>
 
-   <select
-  style={selectStyle}
-  value={selectedCourse}
-  onChange={(e) => setSelectedCourse(e.target.value)}
->
-  <option value="">Select Course</option>
-  <option value="BCA">BCA</option>
-  <option value="BSc">B.Sc</option>
-  <option value="BTech">B.Tech</option>
-</select>
+<div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Course
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedCourse}
+    onChange={(e) => setSelectedCourse(e.target.value)}
+  >
+    <option value="">Select Course</option>
+    <option value="BCA">BCA</option>
+    <option value="BSc">B.Sc</option>
+    <option value="BTech">B.Tech</option>
+  </select>
+</div>
 
-      <select
-  style={selectStyle}
-  value={selectedSemester}
-  onChange={(e) => setSelectedSemester(e.target.value)}
->
-  <option value="">Select Semester</option>
-  <option value="1">Semester 1</option>
-  <option value="2">Semester 2</option>
-  <option value="3">Semester 3</option>
-  <option value="4">Semester 4</option>
-</select>
+     <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Semester
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedSemester}
+    onChange={(e) => setSelectedSemester(e.target.value)}
+  >
+    <option value="">Select Semester</option>
+    <option value="1">Semester 1</option>
+    <option value="2">Semester 2</option>
+    <option value="3">Semester 3</option>
+    <option value="4">Semester 4</option>
+  </select>
+</div>
 
-       <select
-  style={selectStyle}
-  value={selectedSection}
-  onChange={(e) => setSelectedSection(e.target.value)}
->
-  <option value="">Select Section</option>
-  <option value="A">A</option>
-  <option value="B">B</option>
-  <option value="C">C</option>
-</select>
+     <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Section
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedSection}
+    onChange={(e) => setSelectedSection(e.target.value)}
+  >
+    <option value="">Select Section</option>
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="C">C</option>
+  </select>
+</div>
         <button style={applyBtn} onClick={handleApply}>
   Apply
 </button>
@@ -111,15 +156,36 @@ const handleApply = () => {
             </tr>
           </thead>
           <tbody>
-  {timetableData.length === 0 ? (
+  {loading ? (
     <tr>
-      <td colSpan={6} style={{ textAlign: "center", padding: "20px" }}>
-        No timetable records found
+      <td colSpan={6} style={{ textAlign: "center", padding: "30px" }}>
+        Loading timetable...
       </td>
+    </tr>
+  ) : timetableData.length === 0 ? (
+    <tr>
+      <td colSpan={6} style={{ textAlign: "center", padding: "40px" }}>
+  <div style={{ fontSize: "40px" }}>📅</div>
+  <div style={{ fontWeight: "600", fontSize: "18px", marginTop: "10px" }}>
+    No Timetable Available
+  </div>
+  <div style={{ color: "#6b7280", marginTop: "6px" }}>
+    Select filters above and click Apply to load the timetable
+  </div>
+</td>
     </tr>
   ) : (
     timetableData.map((row) => (
-      <tr key={row.id}>
+      <tr
+  key={row.id}
+  style={{ cursor: "pointer" }}
+  onMouseEnter={(e) =>
+    (e.currentTarget.style.backgroundColor = "#f9fafb")
+  }
+  onMouseLeave={(e) =>
+    (e.currentTarget.style.backgroundColor = "transparent")
+  }
+>
         <td style={tdStyle}>{row.day}</td>
         <td style={tdStyle}>{row.time}</td>
         <td style={tdStyle}>{row.subject}</td>
@@ -214,13 +280,14 @@ const pageStyle: React.CSSProperties = {
 
 const filterCard: React.CSSProperties = {
   display: "flex",
-  gap: "16px",
-  padding: "16px",
+  gap: "20px",
+  padding: "20px",
   backgroundColor: "#fff",
-  borderRadius: "8px",
-  marginBottom: "20px",
-  alignItems: "center",
-  boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+  borderRadius: "10px",
+  marginBottom: "24px",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
 };
 
 const selectStyle: React.CSSProperties = {
@@ -257,8 +324,9 @@ const thStyle: React.CSSProperties = {
 };
 
 const tdStyle: React.CSSProperties = {
-  padding: "10px",
+  padding: "12px",
   borderBottom: "1px solid #e5e7eb",
+  transition: "background-color 0.2s",
 };
 
 const editBtn: React.CSSProperties = {

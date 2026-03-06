@@ -79,6 +79,14 @@ const TimetableCalendarPage: React.FC = () => {
     const [selectedSlot, setSelectedSlot] = useState<LessonSlot | null>(null);
     const [selectedDay, setSelectedDay] = useState<string>("");
     const [filters, setFilters] = useState({ department: "CSE", semester: "5", section: "A", batch: "2023-27" });
+    const [dynamicClasses, setDynamicClasses] = useState<any[]>([]);
+
+    React.useEffect(() => {
+        const stored = localStorage.getItem("scheduled_classes");
+        if (stored) {
+            setDynamicClasses(JSON.parse(stored));
+        }
+    }, []);
 
     const handleSlotClick = (day: string, slot: LessonSlot | null) => {
         if (slot) {
@@ -93,6 +101,35 @@ const TimetableCalendarPage: React.FC = () => {
     };
 
     const getSlot = (day: string, period: number): LessonSlot | null => {
+        // First check dynamic classes
+        const dayClasses = dynamicClasses.filter(cls => {
+            if (!cls.date) return false;
+            const clsDate = new Date(cls.date);
+            // Map 0-6 (Sun-Sat) to the DAYS array or skip if it's Sunday (index 0)
+            const dow = clsDate.getDay();
+            if (dow === 0) return false;
+            const dayName = DAYS[dow - 1];
+            if (dayName !== day) return false;
+
+            // Normalize time splitting for both - and –
+            const splitRegex = /\s*[-–]\s*/;
+            const startTime = cls.time?.split(splitRegex)[0];
+            const pTime = PERIODS.find(p => p.period === period)?.time.split(splitRegex)[0];
+            return startTime === pTime;
+        });
+
+        if (dayClasses.length > 0) {
+            const cls = dayClasses[0];
+            return {
+                id: cls.id,
+                subject: cls.course,
+                instructor: "Assigned Instructor",
+                room: cls.location || "TBD",
+                time: cls.time,
+                type: cls.courseType?.toLowerCase() === "theory" ? "lecture" : "lab"
+            };
+        }
+
         return DEMO_TIMETABLE[day]?.[period] || null;
     };
 
@@ -236,8 +273,8 @@ const TimetableCalendarPage: React.FC = () => {
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
                         {/* Header */}
                         <div className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${selectedSlot.type === "lecture" ? "bg-blue-600" :
-                                selectedSlot.type === "lab" ? "bg-green-600" :
-                                    selectedSlot.type === "tutorial" ? "bg-yellow-500" : "bg-gray-500"
+                            selectedSlot.type === "lab" ? "bg-green-600" :
+                                selectedSlot.type === "tutorial" ? "bg-yellow-500" : "bg-gray-500"
                             } text-white`}>
                             <div>
                                 <p className="font-semibold text-sm">{selectedSlot.subject}</p>

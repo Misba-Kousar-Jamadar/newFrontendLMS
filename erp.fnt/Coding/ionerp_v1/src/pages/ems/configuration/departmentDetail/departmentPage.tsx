@@ -8,14 +8,19 @@ import { Schema, SchemaColumnDefs, SchemaFields } from "./departmentSchema";
 import { ApiEndpoint } from "../../../../utils/ApiEndpoint/emsapiEndpoint";
 import { useAxios } from "../../../../hooks/useAxios";
 import { FaCheckCircle } from "react-icons/fa";
+import { AiOutlineCalendar } from "react-icons/ai";
 import { getDepartmentList } from "./responceinterface";
 import { updateCookieCommonApiData } from "../../../../utils/commonHelper";
+import ScheduleClassForm from "../../../ScheduleClassManagement/ScheduleClassForm";
+import { scheduleClassApi } from "../../../../api/scheduleClassApi";
+import { toast } from "react-toastify";
 const DepartmentPage = () => {
   const [deleteId, setDeleteId] = React.useState<getDepartmentList | null>(null);
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [confirmMessage, setConfirmMessage] = React.useState<string>("");
   const [editingData, setEditingData] = React.useState<Record<string, any> | null>(null);
-  
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = React.useState<boolean>(false);
+
   // Mock data for initial display - replace with API call when backend is ready
   const [mockData] = React.useState([
     {
@@ -63,6 +68,25 @@ const DepartmentPage = () => {
     setEditingData({ ...data, no_batch_dept: data.no_batch_dept === 1 ? true : false });
     setIsModalOpen(true);
   }, []);
+
+  const handleOpenScheduleModal = React.useCallback(() => {
+    setIsScheduleModalOpen(true);
+  }, []);
+
+  const handleCloseScheduleModal = React.useCallback(() => {
+    setIsScheduleModalOpen(false);
+  }, []);
+
+  const handleSaveScheduledClass = async (classData: any) => {
+    try {
+      await scheduleClassApi.saveSchedule(classData);
+      setIsScheduleModalOpen(false);
+      toast.success("Class scheduled successfully!");
+    } catch (error) {
+      console.error("Failed to schedule class:", error);
+      toast.error("Failed to schedule class");
+    }
+  };
 
   const handleDelete = useCallback((item: getDepartmentList, message: string) => {
     // Implement delete functionality
@@ -121,6 +145,12 @@ const DepartmentPage = () => {
                 size={20}
                 onClick={() => handleEdit(params.data)}
                 className='cursor-pointer text-yellow-600'
+              />
+              <AiOutlineCalendar
+                size={20}
+                onClick={() => handleOpenScheduleModal()}
+                className='cursor-pointer text-blue-600'
+                title="Schedule Class"
               />
               {params.data.status === 1 ? (
                 <FaCheckCircle
@@ -198,6 +228,13 @@ const DepartmentPage = () => {
             size={"lg"}
             columnLayout={1}
             initialValues={editingData || {}} // Ensure initialValues is always an object
+          />
+        )}
+
+        {isScheduleModalOpen && (
+          <ScheduleClassForm
+            onClose={handleCloseScheduleModal}
+            onSave={handleSaveScheduledClass}
           />
         )}
 

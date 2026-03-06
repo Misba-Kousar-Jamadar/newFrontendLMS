@@ -16,6 +16,7 @@ const [timetableData, setTimetableData] = useState<any[]>([]);
  const [selectedDepartment, setSelectedDepartment] = useState("");
 const [showEditPopup, setShowEditPopup] = useState(false);
 const [editingRow, setEditingRow] = useState<any>(null);
+const [showTimetableModal, setShowTimetableModal] = useState(false);
 
 const [selectedCourse, setSelectedCourse] = useState("");
 const [selectedSemester, setSelectedSemester] = useState("");
@@ -142,7 +143,24 @@ const handleApply = () => {
 </button>
       </div>
 
+
       {/* Table */}
+      <div style={{ marginBottom: "15px", textAlign: "right" }}>
+  <button
+    style={{
+      backgroundColor: "#4f46e5",
+      color: "#fff",
+      padding: "8px 16px",
+      borderRadius: "6px",
+      border: "none",
+      cursor: "pointer"
+    }}
+    onClick={() => setShowTimetableModal(true)}
+  >
+    View Timetable
+  </button>
+</div>
+
       <div style={tableWrapper}>
         <table style={tableStyle}>
           <thead>
@@ -266,6 +284,74 @@ const handleApply = () => {
           </div>
         </div>
       )}
+      {/* Timetable Modal */}
+{showTimetableModal && (
+  <div style={popupOverlay}>
+    <div style={{ ...popupBox, width: "600px" }}>
+      <h3 style={{ marginBottom: "15px", fontSize: "18px", fontWeight: 600 }}>
+  📅 Timetable Preview
+</h3>
+
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={thStyle}>Day</th>
+            <th style={thStyle}>Time</th>
+            <th style={thStyle}>Subject</th>
+            <th style={thStyle}>Faculty</th>
+            <th style={thStyle}>Room</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {timetableData.length === 0 ? (
+            <tr>
+              <td colSpan={5} style={{ textAlign: "center", padding: "20px" }}>
+                No timetable available
+              </td>
+            </tr>
+          ) : (
+            timetableData.map((row) => (
+              <tr key={row.id}>
+                <td style={tdStyle}>{row.day}</td>
+                <td style={tdStyle}>{row.time}</td>
+                <td style={tdStyle}>{row.subject}</td>
+                <td style={tdStyle}>{row.faculty}</td>
+                <td style={tdStyle}>{row.room}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+
+      <div style={{ marginTop: "20px", textAlign: "right" }}>
+
+  <button
+    style={{
+      padding: "6px 12px",
+      backgroundColor: "#16a34a",
+      color: "#fff",
+      border: "none",
+      borderRadius: "4px",
+      marginRight: "10px",
+      cursor: "pointer"
+    }}
+    onClick={() => alert("Export feature will be connected to backend API")}
+  >
+    Export PDF
+  </button>
+
+  <button
+    style={cancelBtn}
+    onClick={() => setShowTimetableModal(false)}
+  >
+    Close
+  </button>
+
+</div>
+    </div>
+  </div>
+)}
     </div>
   );
 };

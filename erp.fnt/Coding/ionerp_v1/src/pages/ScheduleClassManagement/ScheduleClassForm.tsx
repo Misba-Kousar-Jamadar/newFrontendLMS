@@ -3,17 +3,19 @@ import UIButton from '../../components/FormBuilder/fields/Button';
 import { courses, sections, topicsByCourse, getCourseNameById } from '../../constants/scheduleConstants';
 import { validateScheduleClass, hasValidationErrors } from '../../schemas/scheduleClassSchema';
 import { toast } from 'react-toastify';
+import { scheduleClassApi } from '../../api/scheduleClassApi';
 
 interface ScheduleClassFormProps {
   onClose: () => void;
   onSave: (classData: any) => void;
+  initialData?: any; // Support for editing if needed in future
 }
 
-const ScheduleClassForm: React.FC<ScheduleClassFormProps> = ({ onClose, onSave }) => {
+const ScheduleClassForm: React.FC<ScheduleClassFormProps> = ({ onClose, onSave, initialData }) => {
   const [formData, setFormData] = useState({
     courseTypeId: '1', // Theory
     courseId: '101', // Data Structures
-    sectionId: '201', // CSE-A
+    sectionId: '201', // CSE-A 
     topicId: '301', // Arrays
     classDate: '',
     startTime: '',
@@ -26,6 +28,7 @@ const ScheduleClassForm: React.FC<ScheduleClassFormProps> = ({ onClose, onSave }
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [availableTopics, setAvailableTopics] = useState(topicsByCourse[101] || []);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     // Update course name when courseId changes
@@ -78,36 +81,59 @@ const ScheduleClassForm: React.FC<ScheduleClassFormProps> = ({ onClose, onSave }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (loading) return;
+
     // Validate form data
     const validationErrors = validateScheduleClass(formData);
-
     if (hasValidationErrors(validationErrors)) {
       setErrors(validationErrors);
-      toast.error('Please fix the validation errors');
+      toast.error('Please fix validation errors');
       return;
     }
 
     // Clear any existing errors
     setErrors({});
+    setLoading(true);
 
-    const time = `${formData.startTime} - ${formData.endTime}`;
-    const classData = {
-      date: formData.classDate,
-      time,
-      courseType: formData.courseTypeId === '1' ? 'Theory' : 'Practical',
-      course: formData.course,
-      section: formData.section,
-      topic: formData.topic,
-      location: formData.location
-    };
+    try {
+      const time = `${formData.startTime} - ${formData.endTime}`;
+      const classData = {
+        id: initialData?.id || String(Date.now()),
+        date: formData.classDate,
+        time,
+        courseTypeId: Number(formData.courseTypeId),
+        courseId: Number(formData.courseId),
+        sectionId: Number(formData.sectionId),
+        topicId: Number(formData.topicId),
+        courseType: formData.courseTypeId === '1' ? 'Theory' : 'Practical',
+        course: formData.course,
+        section: formData.section,
+        topic: formData.topic,
+        location: formData.location
+      };
 
-    onSave(classData);
+      // Integrated Backend API call
+      const response = await scheduleClassApi.saveSchedule(classData);
+
+      if (response) {
+        // Parent callback to refresh UI list
+        onSave(response);
+        onClose();
+      }
+    } catch (error: any) {
+      console.error('Failed to save class:', error);
+      toast.error(error.message || 'Failed to schedule class. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-xl font-bold mb-4">Schedule New Class</h2>
+        <h2 className="text-xl font-bold mb-4">
+          {initialData?.id ? 'Edit Class' : 'Schedule New Class'}
+        </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -268,15 +294,17 @@ const ScheduleClassForm: React.FC<ScheduleClassFormProps> = ({ onClose, onSave }
             <UIButton
               type="button"
               onClick={onClose}
+              disabled={loading}
               className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg"
             >
               Cancel
             </UIButton>
             <UIButton
               type="submit"
+              disabled={loading}
               className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
             >
-              Schedule Class
+              {loading ? 'Processing...' : (initialData?.id ? 'Update Class' : 'Schedule Class')}
             </UIButton>
           </div>
         </form>

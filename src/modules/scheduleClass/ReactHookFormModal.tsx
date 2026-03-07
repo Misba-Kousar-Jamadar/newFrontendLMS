@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useForm, FieldError, Merge, FieldErrorsImpl } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { scheduleClassSchema } from "./scheduleClassSchema";
+import { scheduleClassSchema } from "../../schemas/scheduleClassSchema";
 import { courseTypes, courses, sections, topicsByCourse } from "./mockData";
-import { scheduleClassApi } from "./scheduleClassApi";
+import { scheduleClassApi } from "../../api/scheduleClassApi";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 // Helper function to get error message

@@ -7,10 +7,32 @@ import {
     getExpandedRowModel,
     ExpandedState,
     flexRender,
+    HeaderGroup,
+    Row,
+    Cell,
+    ColumnDef,
+    Header,
 } from "@tanstack/react-table";
 import { MdKeyboardDoubleArrowLeft, MdKeyboardDoubleArrowRight, MdKeyboardArrowLeft, MdKeyboardArrowRight } from "react-icons/md";
 
-export const ReusableGroupingTable: React.FC<any> = ({ datasource, columns }: any) => {
+// Cast icons to proper React component types
+const DoubleLeftIcon = MdKeyboardDoubleArrowLeft as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const DoubleRightIcon = MdKeyboardDoubleArrowRight as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const LeftIcon = MdKeyboardArrowLeft as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const RightIcon = MdKeyboardArrowRight as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+
+// Define interfaces for better type safety
+interface TableData {
+    [key: string]: any;
+    subRows?: TableData[];
+}
+
+interface ReusableGroupingTableProps {
+    datasource: TableData[];
+    columns: ColumnDef<TableData>[];
+}
+
+export const ReusableGroupingTable: React.FC<ReusableGroupingTableProps> = ({ datasource, columns }) => {
     const [expanded, setExpanded] = React.useState<ExpandedState>({});
 
     const table = useReactTable({
@@ -34,9 +56,9 @@ export const ReusableGroupingTable: React.FC<any> = ({ datasource, columns }: an
                 <div className="overflow-y-auto max-h-[70vh]">
                     <table className="w-full text-sm text-left text-gray-700">
                         <thead className="text-xs text-gray-700 uppercase bg-gray-150 sticky top-0 z-3">
-                            {table.getHeaderGroups().map((headerGroup) => (
+                            {table.getHeaderGroups().map((headerGroup: HeaderGroup<TableData>) => (
                                 <tr key={headerGroup.id}>
-                                    {headerGroup.headers.map((header) => (
+                                    {headerGroup.headers.map((header: Header<TableData, unknown>) => (
                                         <th
                                             key={header.id}
                                             colSpan={header.colSpan}
@@ -65,10 +87,10 @@ export const ReusableGroupingTable: React.FC<any> = ({ datasource, columns }: an
                             ))}
                         </thead>
                         <tbody className="divide-y divide-gray-200">
-                            {table.getRowModel().rows.map((row) => (
+                            {table.getRowModel().rows.map((row: Row<TableData>) => (
                                 <React.Fragment key={row.id}>
                                     <tr className="hover:bg-gray-50 transition-colors">
-                                        {row.getVisibleCells().map((cell) => (
+                                        {row.getVisibleCells().map((cell: Cell<TableData, unknown>) => (
                                             <td key={cell.id} className="px-6 py-4 whitespace-nowrap">
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </td>
@@ -99,28 +121,28 @@ export const ReusableGroupingTable: React.FC<any> = ({ datasource, columns }: an
                         onClick={() => table.setPageIndex(0)}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <MdKeyboardDoubleArrowLeft />
+                        <DoubleLeftIcon />
                     </button>
                     <button
                         className="inline-flex items-center p-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <MdKeyboardArrowLeft />
+                        <LeftIcon />
                     </button>
                     <button
                         className="inline-flex items-center p-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        <MdKeyboardArrowRight />
+                        <RightIcon />
                     </button>
                     <button
                         className="inline-flex items-center p-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                         onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                         disabled={!table.getCanNextPage()}
                     >
-                        <MdKeyboardDoubleArrowRight />
+                        <DoubleRightIcon />
                     </button>
                 </div>
                 <span className="text-sm text-gray-700">

@@ -4,13 +4,14 @@ import {
   IoBus,
   IoBook,
   IoArrowForward,
-  IoSettingsSharp,
 } from "react-icons/io5";
 import { IconBaseProps } from "react-icons";
 import { LocalStorageHelper } from "../utils/localStorageHelper";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { roleRoutes } from "../routes/routeConfig";
+import { testBackendConnection } from "../utils/backendTest";
+import BackendStatus from "../components/BackendStatus";
 
 const MainPage: React.FC = () => {
   const navigator = useNavigate();
@@ -20,16 +21,23 @@ const MainPage: React.FC = () => {
   React.useEffect(() => {
     if (!isAuthenticated) {
       navigator("/login");
+      return;
     }
+    
+    // Test backend connection
+    console.log('About to test backend connection...');
+    testBackendConnection();
   }, [isAuthenticated, navigator]);
 
   // Map role keys to icons
   const iconMapping: { [key: string]: React.ComponentType<IconBaseProps> } = {
-    ionems: IoBook,
-    iontransport: IoBus,
-    ionadmission: IoSchool,
-    ionhostel: IoSchool,
+    ionems: IoBook as React.ComponentType<IconBaseProps>,
+    iontransport: IoBus as React.ComponentType<IconBaseProps>,
+    ionadmission: IoSchool as React.ComponentType<IconBaseProps>,
+    ionhostel: IoSchool as React.ComponentType<IconBaseProps>,
   };
+
+  const ArrowIcon = IoArrowForward as React.ComponentType<IconBaseProps>;
 
   // Get all available modules from roleRoutes
   const getAvailableModules = () => {
@@ -89,6 +97,7 @@ const MainPage: React.FC = () => {
 
   return (
     <div className="flex-grow">
+      <BackendStatus />
       {/* Modules Section - Generated from roleRoutes */}
       <h1 className="text-color-1 text-lg font-semibold pb-3">Modules</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
@@ -113,7 +122,7 @@ const MainPage: React.FC = () => {
               </p>
               <div className="mt-auto pt-4">
                 <span className="text-sm font-semibold main-page-text-color hover:text-red-500">
-                  Go to {module.name} <IoArrowForward className="inline ml-1" />
+                  Go to {module.name} <ArrowIcon className="inline ml-1" />
                 </span>
               </div>
             </div>
@@ -141,7 +150,7 @@ const MainPage: React.FC = () => {
                 >
                   <div className="mt-auto">
                     <span className="text-sm font-semibold main-page-text-color hover:text-red-500 flex justify-between items-center">
-                      {card.title} <IoArrowForward className="inline ml-1" />
+                      {card.title} <ArrowIcon className="inline ml-1" />
                     </span>
                   </div>
                 </div>

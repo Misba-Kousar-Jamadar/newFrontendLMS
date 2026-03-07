@@ -14,6 +14,12 @@ import { updateCookieCommonApiData } from "../../../../utils/commonHelper";
 import ScheduleClassForm from "../../../ScheduleClassManagement/ScheduleClassForm";
 import { scheduleClassApi } from "../../../../api/scheduleClassApi";
 import { toast } from "react-toastify";
+
+// Cast icons to proper React component types
+const PencilIcon = GoPencil as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const CalendarIcon = AiOutlineCalendar as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const CheckCircleIcon = FaCheckCircle as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+const DoNotDisturbIcon = MdOutlineDoNotDisturbAlt as React.ComponentType<React.SVGProps<SVGSVGElement>>;
 const DepartmentPage = () => {
   const [deleteId, setDeleteId] = React.useState<getDepartmentList | null>(null);
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
@@ -141,28 +147,31 @@ const DepartmentPage = () => {
           // const rowNode = params.node as RowNode;
           return (
             <div className='flex space-x-3 justify-left items-center h-full'>
-              <GoPencil
-                size={20}
+              <PencilIcon
+                width={20}
+                height={20}
                 onClick={() => handleEdit(params.data)}
                 className='cursor-pointer text-yellow-600'
               />
-              <AiOutlineCalendar
-                size={20}
+              <CalendarIcon
+                width={20}
+                height={20}
                 onClick={() => handleOpenScheduleModal()}
                 className='cursor-pointer text-blue-600'
-                title="Schedule Class"
               />
               {params.data.status === 1 ? (
-                <FaCheckCircle
+                <CheckCircleIcon
                   className='cursor-pointer text-green-600'
                   onClick={() => handleDelete(params.data, "Are you sure you want to Deactivate?")}
-                  size={15}
+                  width={15}
+                  height={15}
                 />
               ) : (
-                <MdOutlineDoNotDisturbAlt
+                <DoNotDisturbIcon
                   className='cursor-pointer text-red-600'
                   onClick={() => handleDelete(params.data, "Are you sure you want to Activate?")}
-                  size={15}
+                  width={15}
+                  height={15}
                 />
               )}
             </div>
@@ -173,7 +182,6 @@ const DepartmentPage = () => {
         filter: false,
         editable: false,
         sortable: false,
-        flex: 0,
       },
     ];
   }, [handleEdit, handleDelete]);

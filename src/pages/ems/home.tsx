@@ -19,6 +19,9 @@ import Tabs from "../../components/Tabs/Tabs";
 import { FaCircle } from "react-icons/fa6";
 import DataTable from "../../components/Table/DataTable";
 
+// Cast icon to proper React component type
+const CircleIcon = FaCircle as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+
 export interface examEventInterface {
   result_year: string;
   event_type: string;
@@ -102,7 +105,7 @@ const renderLabAllocation = (allocation: string) => {
     color = "red"; // Default color if none of the above
   }
 
-  return <FaCircle style={{ color }} />;
+  return <CircleIcon style={{ color }} />;
 };
 
 export const ExamColumnDefs = [

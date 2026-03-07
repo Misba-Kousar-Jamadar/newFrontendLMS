@@ -1,64 +1,126 @@
-// Using localStorage as mock storage since backend is not available
+import axiosInstance from "../utils/api";
+import { scheduledClasses as mockScheduledClasses } from "../modules/scheduleClass/mockData";
+import { toast } from "react-toastify";
+import {
+  getCourseNameById,
+  getSectionNameById,
+  getTopicNameById
+} from "../constants/scheduleConstants";
+
 const STORAGE_KEY = "scheduled_classes";
 
+/**
+ * Normalizes a string and removes all special characters and extra spaces.
+ * Ensures that "Room 101" and "Room-101" or "Room 101 " are treated identical.
+ */
+const normalize = (val: any) => {
+  if (val === null || val === undefined) return "";
+  return String(val).toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+};
+
+/**
+ * Standardizes a class object for comparison.
+ * Maps IDs to canonical names and normalizes all fields to prevent subtle duplicates.
+ */
+const getComparisonKey = (item: any) => {
+  const date = normalize(item.date || item.classDate);
+  const startTime = item.startTime || "";
+  const endTime = item.endTime || "";
+  const time = normalize(item.time || (startTime && endTime ? `${startTime}-${endTime}` : ""));
+
+  // Resolve canonical names from IDs or fallback to raw names
+  const course = normalize(item.course || (item.courseId ? getCourseNameById(Number(item.courseId)) : ""));
+  const section = normalize(item.section || (item.sectionId ? getSectionNameById(Number(item.sectionId)) : ""));
+  const topic = normalize(item.topic || (item.topicId ? getTopicNameById(Number(item.topicId)) : ""));
+  const location = normalize(item.location);
+
+  return `${date}|${time}|${course}|${section}|${topic}|${location}`;
+};
+
+/**
+ * Deduplicates an array of class objects based on their content fingerprint.
+ */
+const deduplicateData = (data: any[]) => {
+  const uniqueMap = new Map();
+  (Array.isArray(data) ? data : []).forEach((item: any) => {
+    const key = getComparisonKey(item);
+    if (!uniqueMap.has(key)) {
+      uniqueMap.set(key, item);
+    }
+  });
+  return Array.from(uniqueMap.values());
+};
+
 export const scheduleClassApi = {
-  saveSchedule: (data: any) => {
-    return new Promise((resolve, reject) => {
-      // Simulate API delay
-      setTimeout(() => {
-        try {
-          // Get existing classes from localStorage
-          const existingData = localStorage.getItem(STORAGE_KEY);
-          const scheduledClasses = existingData ? JSON.parse(existingData) : [];
-          
-          // Create new class object
-          const newClass = {
-            id: Date.now(),
-            ...data,
-            createdAt: new Date().toISOString()
-          };
-          
-          // Add new class to list
-          scheduledClasses.push(newClass);
-          
-          // Save to localStorage
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(scheduledClasses));
-          
-          resolve({ data: newClass, message: "Class scheduled successfully!" });
-        } catch (error) {
-          reject(new Error("Failed to save class to storage"));
-        }
-      }, 500); // Simulate 500ms network delay
-    });
+  saveSchedule: async (data: any) => {
+    try {
+      const response = await axiosInstance.post("/api/v1/schedule-class/save", data);
+      toast.success("Class scheduled successfully!");
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const scheduledClasses = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
+
+      const newKey = getComparisonKey(data);
+      const isDuplicate = scheduledClasses.some((cls: any) => getComparisonKey(cls) === newKey);
+
+      if (isDuplicate) {
+        toast.info("Class is already scheduled for this time and location.");
+        return { success: true, data: data, isDuplicate: true };
+      }
+
+      const newClass = {
+        ...data,
+        id: String(data.id || Date.now()),
+        date: data.date || data.classDate,
+        time: data.time || (data.startTime && data.endTime ? `${data.startTime} - ${data.endTime}` : null),
+        createdAt: new Date().toISOString()
+      };
+
+      const updatedList = deduplicateData([...scheduledClasses, newClass]);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
+      toast.success("Saved to local storage (Offline)");
+
+      return { success: true, data: newClass, allData: updatedList };
+    }
   },
-  
-  // Get all scheduled classes
-  getAll: () => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const existingData = localStorage.getItem(STORAGE_KEY);
-        const scheduledClasses = existingData ? JSON.parse(existingData) : [];
-        resolve({ data: scheduledClasses });
-      }, 300);
-    });
+
+  getAll: async () => {
+    try {
+      const response = await axiosInstance.get("/api/v1/schedule-class/list");
+      // CRITICAL: Always deduplicate backend responses too, just in case!
+      const processedData = deduplicateData(response.data as any[]);
+      return { success: true, data: processedData };
+    } catch (error: any) {
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      let data = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
+
+      // Proactive cleanup of local data
+      const cleanedData = deduplicateData(data);
+      return { success: true, data: cleanedData };
+    }
   },
-  
-  // Delete a scheduled class
-  delete: (id: number) => {
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        try {
-          const existingData = localStorage.getItem(STORAGE_KEY);
-          let scheduledClasses = existingData ? JSON.parse(existingData) : [];
-          
-          scheduledClasses = scheduledClasses.filter((cls: any) => cls.id !== id);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(scheduledClasses));
-          
-          resolve({ data: { success: true } });
-        } catch (error) {
-          reject(new Error("Failed to delete class"));
-        }
-      }, 300);
-    });
+
+  delete: async (target: any) => {
+    try {
+      await axiosInstance.delete(`/api/v1/schedule-class/delete/${target}`);
+      return { success: true };
+    } catch (error: any) {
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const scheduledClasses = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
+
+      const targetStr = String(target).toLowerCase();
+
+      const filtered = scheduledClasses.filter((cls: any) => {
+        const itemKey = getComparisonKey(cls);
+        const itemId = String(cls.id).toLowerCase();
+
+        // Remove if ID matches OR if the fingerprint matches (deletes all clones)
+        return itemId !== targetStr && itemKey !== targetStr;
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+      return { success: true, allData: filtered };
+    }
   }
 };

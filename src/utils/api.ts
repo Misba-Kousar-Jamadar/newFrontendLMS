@@ -1,9 +1,8 @@
 import axios from "axios";
 import { LocalStorageHelper } from "./localStorageHelper";
-import { loginData, orgDataResponse } from "../pages/login/loginModel";
+import { orgDataResponse } from "../pages/login/loginModel";
 import { toast } from "react-toastify";
 
-const AUTH_COOKIE_KEY = "auth_state";
 const AUTH_COOKIE_ORG_KEY = "auth_org_state";
 
 const axiosInstance = axios.create({
@@ -20,7 +19,7 @@ console.log("API URL:", process.env.REACT_APP_API_URL);
 axiosInstance.interceptors.request.use(
   (config) => {
     if (!config.headers) {
-      config.headers = {};
+      config.headers = {} as any;
     }
     const role = LocalStorageHelper.getObject<string>('role');
     const authOrg = LocalStorageHelper.getObject<orgDataResponse>(AUTH_COOKIE_ORG_KEY);

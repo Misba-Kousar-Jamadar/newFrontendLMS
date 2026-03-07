@@ -1,210 +1,191 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import DataTable from '../../components/Table/DataTable';
 import UIButton from '../../components/FormBuilder/fields/Button';
 import ScheduleClassForm from './ScheduleClassForm';
-import { courses, sections, topics, getCourseNameById, getSectionNameById, getTopicNameById } from '../../constants/scheduleConstants';
+import {
+    getCourseNameById,
+    getSectionNameById,
+    getTopicNameById
+} from '../../constants/scheduleConstants';
 import { scheduleClassApi } from '../../api/scheduleClassApi';
 import { toast } from 'react-toastify';
 
 interface ScheduledClass {
-  id: string;
-  date: string;
-  time: string;
-  courseType: 'Theory' | 'Practical';
-  course: string;
-  section: string;
-  topic: string;
-  location?: string;
+    id: string;
+    idX: string;
+    date: string;
+    time: string;
+    courseType: string;
+    course: string;
+    section: string;
+    topic: string;
+    location: string;
+    [key: string]: any;
 }
 
 const ScheduleClassManagement: React.FC = () => {
-  const [scheduledClasses, setScheduledClasses] = useState<ScheduledClass[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+    const [scheduledClasses, setScheduledClasses] = useState<ScheduledClass[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [showForm, setShowForm] = useState(false);
 
-  // Load classes from localStorage on component mount
-  useEffect(() => {
-    loadScheduledClasses();
-  }, []);
+    /**
+     * Ultra-robust normalization to match the API layer.
+     * Removes all non-alphanumeric characters for comparison.
+     */
+    const normalize = (val: any) => {
+        if (val === null || val === undefined) return "";
+        return String(val).toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+    };
 
-  const loadScheduledClasses = async () => {
-    try {
-      setLoading(true);
-      const response: any = await scheduleClassApi.getAll();
-      setScheduledClasses(response.data || []);
-    } catch (error) {
-      console.error('Failed to load scheduled classes:', error);
-      toast.error('Failed to load scheduled classes');
-    } finally {
-      setLoading(false);
-    }
-  };
+    const generateFingerprint = useCallback((item: any) => {
+        const rawDate = item.date || item.classDate || '';
+        const startTime = item.startTime;
+        const endTime = item.endTime;
+        const rawTime = item.time || (startTime && endTime ? `${startTime}-${endTime}` : '');
 
-  const columnDefs = useMemo(() => [
-    {
-      headerName: 'Date',
-      field: 'date',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 120
-    },
-    {
-      headerName: 'Time',
-      field: 'time',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 150
-    },
-    {
-      headerName: 'Course Type',
-      field: 'courseType',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 120,
-      cellRenderer: (params: any) => {
-        const courseType = params.value;
-        const bgColor = courseType === 'Theory' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800';
-        return (
-          <span className={`px-2 py-1 text-xs font-medium rounded-full ${bgColor}`}>
-            {courseType}
-          </span>
-        );
-      }
-    },
-    {
-      headerName: 'Course',
-      field: 'course',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 150
-    },
-    {
-      headerName: 'Section',
-      field: 'section',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 100
-    },
-    {
-      headerName: 'Topic',
-      field: 'topic',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 150
-    },
-    {
-      headerName: 'Location',
-      field: 'location',
-      sortable: true,
-      filter: true,
-      flex: 1,
-      minWidth: 120,
-      valueFormatter: (params: any) => params.value || '-'
-    },
-    {
-      headerName: 'Actions',
-      field: 'actions',
-      sortable: false,
-      filter: false,
-      flex: 1,
-      minWidth: 100,
-      cellRenderer: (params: any) => {
-        const handleDelete = async () => {
-          try {
-            await scheduleClassApi.delete(params.data.id);
-            setScheduledClasses(prev => prev.filter(cls => cls.id !== params.data.id));
-            toast.success('Class deleted successfully!');
-          } catch (error) {
-            console.error('Failed to delete class:', error);
-            toast.error('Failed to delete class');
-          }
+        const date = normalize(rawDate);
+        const time = normalize(rawTime);
+        const course = normalize(item.course || (item.courseId ? getCourseNameById(Number(item.courseId)) : ''));
+        const section = normalize(item.section || (item.sectionId ? getSectionNameById(Number(item.sectionId)) : ''));
+        const topic = normalize(item.topic || (item.topicId ? getTopicNameById(Number(item.topicId)) : ''));
+        const location = normalize(item.location);
+
+        return `${date}|${time}|${course}|${section}|${topic}|${location}`;
+    }, []);
+
+    const transformClassData = useCallback((item: any): ScheduledClass => {
+        const fingerprint = generateFingerprint(item);
+
+        return {
+            ...item,
+            id: String(item.id || fingerprint),
+            idX: fingerprint,
+            date: item.date || item.classDate || '-',
+            time: item.time || (item.startTime && item.endTime ? `${item.startTime} - ${item.endTime}` : '-'),
+            courseType: item.courseType || (item.courseTypeId === 1 ? 'Theory' : 'Practical'),
+            course: item.course || (item.courseId ? getCourseNameById(Number(item.courseId)) : '-'),
+            section: item.section || (item.sectionId ? getSectionNameById(Number(item.sectionId)) : '-'),
+            topic: item.topic || (item.topicId ? getTopicNameById(Number(item.topicId)) : '-'),
+            location: item.location || '-'
         };
+    }, [generateFingerprint]);
 
-        return (
-          <UIButton
-            onClick={handleDelete}
-            className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-sm"
-          >
-            Delete
-          </UIButton>
-        );
-      }
-    }
-  ], []);
+    const loadScheduledClasses = useCallback(async () => {
+        try {
+            setLoading(true);
+            const response: any = await scheduleClassApi.getAll();
 
-  const defaultColDef = useMemo(() => ({
-    sortable: true,
-    filter: true,
-    resizable: true,
-    flex: 1,
-    minWidth: 100
-  }), []);
+            let rawData = [];
+            if (response && response.success && response.data) {
+                rawData = Array.isArray(response.data) ? response.data : [response.data];
+            } else if (Array.isArray(response)) {
+                rawData = response;
+            } else if (response && response.data) {
+                rawData = response.data;
+            }
 
-  const handleScheduleNewClass = () => {
-    setShowForm(true);
-  };
+            const formattedData = rawData.map(transformClassData);
 
-  const handleSaveClass = async (classData: any) => {
-    try {
-      setLoading(true);
-      const response: any = await scheduleClassApi.saveSchedule(classData);
-      setScheduledClasses(prev => [...prev, response.data]);
-      setShowForm(false);
-      toast.success('Class scheduled successfully!');
-    } catch (error) {
-      console.error('Failed to save class:', error);
-      toast.error('Failed to schedule class');
-    } finally {
-      setLoading(false);
-    }
-  };
+            const uniqueMap = new Map();
+            formattedData.forEach((item: ScheduledClass) => {
+                if (!uniqueMap.has(item.idX)) {
+                    uniqueMap.set(item.idX, item);
+                }
+            });
 
-  const handleCloseForm = () => {
-    setShowForm(false);
-  };
+            setScheduledClasses(Array.from(uniqueMap.values()));
+        } catch (error) {
+            console.error('Data loading error:', error);
+        } finally {
+            setLoading(false);
+        }
+    }, [transformClassData]);
 
-  return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Scheduled Classes</h1>
-        <UIButton
-          onClick={handleScheduleNewClass}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"
-        >
-          <span className="text-lg">+</span>
-          Schedule New Class
-        </UIButton>
-      </div>
+    useEffect(() => {
+        loadScheduledClasses();
+    }, [loadScheduledClasses]);
 
-      <div className="bg-white rounded-lg shadow">
-        {loading ? (
-          <div className="flex justify-center items-center p-8">
-            <div className="text-gray-500">Loading scheduled classes...</div>
-          </div>
-        ) : (
-          <DataTable
-            columnDefs={columnDefs}
-            rowData={scheduledClasses}
-            pagination={true}
-            pageSize={10}
-          />
-        )}
-      </div>
+    const columnDefs = useMemo(() => [
+        { headerName: 'Date', field: 'date', flex: 1, sortable: true, filter: true },
+        { headerName: 'Time', field: 'time', flex: 1.2, sortable: true, filter: true },
+        {
+            headerName: 'Type',
+            field: 'courseType',
+            flex: 0.8,
+            cellRenderer: (params: any) => {
+                const type = params.value || 'Theory';
+                const color = type.toLowerCase().includes('theory') ? 'bg-blue-50 text-blue-700' : 'bg-green-50 text-green-700';
+                return <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${color}`}>{type}</span>;
+            }
+        },
+        { headerName: 'Course', field: 'course', flex: 1.2, sortable: true, filter: true },
+        { headerName: 'Section', field: 'section', flex: 0.8, sortable: true, filter: true },
+        { headerName: 'Topic', field: 'topic', flex: 1.2, sortable: true, filter: true },
+        { headerName: 'Location', field: 'location', flex: 1, sortable: true, filter: true },
+        {
+            headerName: 'Actions',
+            field: 'id',
+            flex: 0.8,
+            cellRenderer: (params: any) => {
+                const handleDelete = async () => {
+                    if (window.confirm('Wipe this entry and matching duplicates?')) {
+                        try {
+                            const res = await scheduleClassApi.delete(params.data.idX);
+                            if (res && res.success) {
+                                toast.success('Cleaned Successfully');
+                                loadScheduledClasses();
+                            }
+                        } catch (err) {
+                            toast.error('Sync failed');
+                        }
+                    }
+                };
+                return (
+                    <button onClick={handleDelete} className="text-red-500 hover:text-red-700 font-bold text-[10px] uppercase">
+                        Delete
+                    </button>
+                );
+            }
+        }
+    ], [loadScheduledClasses]);
 
-      {showForm && (
-        <ScheduleClassForm
-          onClose={handleCloseForm}
-          onSave={handleSaveClass}
-        />
-      )}
-    </div>
-  );
+    return (
+        <div className="p-6 bg-[#f8fafc] min-h-screen">
+            <div className="flex justify-between items-center mb-6 bg-white p-6 rounded-lg border shadow-sm">
+                <div>
+                    <h1 className="text-xl font-bold text-[#1f4e5f] uppercase tracking-tighter">Scheduled Classes</h1>
+                </div>
+                <div className="flex gap-2">
+                    <UIButton
+                        onClick={() => setShowForm(true)}
+                        className="bg-[#1f4e5f] hover:bg-[#1a404e] text-white px-5 h-9 rounded text-[10px] font-black uppercase tracking-widest"
+                    >
+                        + New Schedule
+                    </UIButton>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-lg border shadow-md overflow-hidden">
+                {loading ? (
+                    <div className="py-20 text-center font-black text-slate-300 uppercase text-[9px] tracking-[4px]">Synchronizing...</div>
+                ) : (
+                    <DataTable
+                        columnDefs={columnDefs}
+                        rowData={scheduledClasses}
+                        pagination={true}
+                        pageSize={10}
+                    />
+                )}
+            </div>
+
+            {showForm && (
+                <ScheduleClassForm
+                    onClose={() => setShowForm(false)}
+                    onSave={loadScheduledClasses}
+                />
+            )}
+        </div>
+    );
 };
 
 export default ScheduleClassManagement;

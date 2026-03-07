@@ -175,7 +175,7 @@ export const EMSROUTE = [
       //   },
       {
         name: "Department",
-        href: "/department",
+        href: "department",
         roles: [],
         element: DepartmentPage,
         subItems: [],

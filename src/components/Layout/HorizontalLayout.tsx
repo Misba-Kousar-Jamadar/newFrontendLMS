@@ -366,7 +366,7 @@ const HorizontalLayout: React.FC = () => {
                 onClick={() => setShowProfileMenu(!showProfileMenu)}
               >
                 <User className='h-5 w-5 text-color-1' />
-                <FiChevronDown
+                <ChevronDown
                   className={`h-4 w-4 text-color-1 transition-transform duration-200 ${showProfileMenu ? "rotate-180" : ""
                     }`}
                 />

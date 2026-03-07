@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import ReactHookFormModal from "./ReactHookFormModal";
 import { courseTypes, courses, sections, topics, scheduledClasses as mockScheduledClasses } from "./mockData";
-import { scheduleClassApi } from "./scheduleClassApi";
+import { scheduleClassApi } from "../../api/scheduleClassApi";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 function BootstrapScheduleApp() {

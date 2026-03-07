@@ -1,3 +1,4 @@
+import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "../pages/ems/home";
 // import Bos from "../pages/ioncudos/configuration/bos/Bos";
@@ -250,6 +251,12 @@ export const EMSROUTE = [
         href: "manage-assignment",
         roles: [],
         element: ManageAssignmentPage,
+      },
+      {
+        name: "Timetable",
+        href: "timetable",
+        roles: [],
+        element: TimetableListPage,
       },
       {
         name: "Scheduled Classes",

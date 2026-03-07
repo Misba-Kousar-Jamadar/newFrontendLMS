@@ -105,6 +105,7 @@ import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnn
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 import ScheduleClassManagement from "../pages/ScheduleClassManagement/ScheduleClassManagement";
+import ClassManagementPage from "../pages/ClassManagement/ClassManagementPage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -265,6 +266,12 @@ export const EMSROUTE = [
         href: "scheduled-classes",
         roles: [],
         element: ScheduleClassManagement,
+      },
+      {
+        name: "Class Management",
+        href: "class-management",
+        roles: [],
+        element: ClassManagementPage,
       },
     ],
   },

@@ -3,6 +3,20 @@ export const courseTypes = [
   { id: 2, name: "Practical" }
 ];
 
+export const curriculums = [
+  { id: 1, name: "Computer Science Engineering" },
+  { id: 2, name: "Information Technology" },
+  { id: 3, name: "Electronics and Communication" },
+  { id: 4, name: "Mechanical Engineering" }
+];
+
+export const terms = [
+  { id: 1, name: "Fall 2024" },
+  { id: 2, name: "Spring 2025" },
+  { id: 3, name: "Summer 2025" },
+  { id: 4, name: "Fall 2025" }
+];
+
 export const courses = [
   { id: 101, name: "Data Structures" },
   { id: 102, name: "DBMS" },
@@ -170,4 +184,31 @@ export const getTopicNameById = (topicId: number): string => {
 
 export const getTopicsByCourseId = (courseId: number) => {
   return topicsByCourse[courseId as keyof typeof topicsByCourse] || [];
+};
+
+// Mock student data
+export const students = [
+  { id: 1001, name: "Alice Johnson", email: "alice@example.com", rollNumber: "CSE001" },
+  { id: 1002, name: "Bob Smith", email: "bob@example.com", rollNumber: "CSE002" },
+  { id: 1003, name: "Charlie Brown", email: "charlie@example.com", rollNumber: "CSE003" },
+  { id: 1004, name: "Diana Prince", email: "diana@example.com", rollNumber: "CSE004" },
+  { id: 1005, name: "Edward Norton", email: "edward@example.com", rollNumber: "CSE005" },
+  { id: 1006, name: "Fiona Green", email: "fiona@example.com", rollNumber: "CSE006" },
+  { id: 1007, name: "George Wilson", email: "george@example.com", rollNumber: "CSE007" },
+  { id: 1008, name: "Hannah Davis", email: "hannah@example.com", rollNumber: "CSE008" },
+  { id: 1009, name: "Ian Miller", email: "ian@example.com", rollNumber: "CSE009" },
+  { id: 1010, name: "Julia Roberts", email: "julia@example.com", rollNumber: "CSE010" },
+  { id: 1011, name: "Kevin Hart", email: "kevin@example.com", rollNumber: "CSE011" },
+  { id: 1012, name: "Laura Palmer", email: "laura@example.com", rollNumber: "CSE012" }
+];
+
+// Helper functions for curriculum and term
+export const getCurriculumNameById = (curriculumId: number): string => {
+  const curriculum = curriculums.find(c => c.id === curriculumId);
+  return curriculum ? curriculum.name : '';
+};
+
+export const getTermNameById = (termId: number): string => {
+  const term = terms.find(t => t.id === termId);
+  return term ? term.name : '';
 };

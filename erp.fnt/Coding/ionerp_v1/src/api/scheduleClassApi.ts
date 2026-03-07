@@ -87,7 +87,7 @@ export const scheduleClassApi = {
 
   getAll: async () => {
     try {
-      const response = await axiosInstance.get("/api/v1/schedule-class/list");
+      const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes");
       // CRITICAL: Always deduplicate backend responses too, just in case!
       const processedData = deduplicateData(response.data as any[]);
       return { success: true, data: processedData };

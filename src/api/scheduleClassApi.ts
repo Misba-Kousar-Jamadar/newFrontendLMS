@@ -85,9 +85,19 @@ export const scheduleClassApi = {
 
   getAll: async () => {
     try {
-      const response = await axiosInstance.get("/api/v1/schedule-class/list");
-      const processedData = deduplicateData(response.data as any[]);
-      return { success: true, data: processedData };
+      const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes");
+      const backendData = Array.isArray(response.data) ? response.data : [];
+
+      if (backendData.length > 0) {
+        const processedData = deduplicateData(backendData);
+        return { success: true, data: processedData };
+      }
+
+      // Backend returned empty — fall back to localStorage or mock data
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      let data = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
+      const cleanedData = deduplicateData(data);
+      return { success: true, data: cleanedData };
     } catch (error: any) {
       const existingData = localStorage.getItem(STORAGE_KEY);
       let data = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];

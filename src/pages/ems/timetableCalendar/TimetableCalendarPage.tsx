@@ -1,5 +1,10 @@
 import React, { useState } from "react";
-import { Copy, RotateCcw, Trash2, Calendar as CalendarIcon, Check, X, AlertTriangle } from "lucide-react";
+import { Copy, RotateCcw, Trash2, Calendar as CalendarIcon, Check, X, AlertTriangle, Loader2 } from "lucide-react";
+import { toast } from "react-toastify";
+import api from "../../../utils/api";
+import { timetableApi } from "../../../api/timetableApi";
+import { scheduleClassApi } from "../../../api/scheduleClassApi";
+import { getCourseNameById, getSectionNameById, getTopicNameById } from "../../../constants/scheduleConstants";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LessonSlot {
@@ -86,16 +91,46 @@ const TimetableCalendarPage: React.FC = () => {
     const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
     const [isResetModalOpen, setIsResetModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [copyFromDay, setCopyFromDay] = useState("Monday");
-    const [copyToDay, setCopyToDay] = useState("Tuesday");
+    const [isActionLoading, setIsActionLoading] = useState(false);
+
+    const [copyFromDate, setCopyFromDate] = useState(new Date().toISOString().split('T')[0]);
+    const [copyToDate, setCopyToDate] = useState(new Date().toISOString().split('T')[0]);
     const [resetDate, setResetDate] = useState(new Date().toISOString().split('T')[0]);
 
+    // Timetable List and Selected ID
+    const [timetables, setTimetables] = useState<any[]>([]);
+    const [selectedTimetableId, setSelectedTimetableId] = useState<number | null>(null);
+
     React.useEffect(() => {
-        const stored = localStorage.getItem("scheduled_classes");
-        if (stored) {
-            setDynamicClasses(JSON.parse(stored));
+        fetchTimetables();
+        fetchClasses();
+    }, [filters.semester, filters.section]); // Re-fetch when term/section changes
+
+    React.useEffect(() => {
+        // Automatically sync selectedTimetableId when list changes
+        if (timetables.length > 0) {
+            setSelectedTimetableId(timetables[0].sem_time_table_id);
+        } else {
+            setSelectedTimetableId(null);
         }
-    }, []);
+    }, [timetables]);
+
+    const fetchClasses = async () => {
+        const res = await scheduleClassApi.getAll();
+        if (res.success && Array.isArray(res.data)) {
+            setDynamicClasses(res.data);
+        }
+    };
+
+    const fetchTimetables = async () => {
+        const res = await timetableApi.getTimetables(String(filters.semester), filters.section);
+        if (res.success && Array.isArray(res.data)) {
+            setTimetables(res.data);
+            if (res.data.length > 0) {
+                setSelectedTimetableId(res.data[0].sem_time_table_id);
+            }
+        }
+    };
 
     const handleSlotClick = (day: string, slot: LessonSlot | null) => {
         if (slot) {
@@ -109,24 +144,57 @@ const TimetableCalendarPage: React.FC = () => {
         setSelectedDay("");
     };
 
-    const handleCopyDay = () => {
-        // Demonstration of copying classes logic
-        console.log(`Copying classes from ${copyFromDay} to ${copyToDay}`);
-        setIsCopyModalOpen(false);
-        alert(`Successfully copied classes from ${copyFromDay} to ${copyToDay} (Simulated)`);
+    const handleCopyDay = async () => {
+        try {
+            setIsActionLoading(true);
+            const res = await timetableApi.copyDay({
+                source_date: copyFromDate,
+                target_date: copyToDate,
+                section: filters.section
+            });
+            if (res.success) {
+                setIsCopyModalOpen(false);
+                fetchClasses();
+            }
+        } finally {
+            setIsActionLoading(false);
+        }
     };
 
-    const handleResetDate = () => {
-        console.log(`Resetting timetable for date: ${resetDate}`);
-        setIsResetModalOpen(false);
-        alert(`Timetable reset for ${resetDate} (Simulated)`);
+    const handleResetDate = async () => {
+        if (!selectedTimetableId) {
+            toast.error("No timetable selected to reset.");
+            return;
+        }
+        try {
+            setIsActionLoading(true);
+            const res = await timetableApi.resetDate(selectedTimetableId);
+            if (res.success) {
+                setIsResetModalOpen(false);
+                fetchClasses();
+            }
+        } finally {
+            setIsActionLoading(false);
+        }
     };
 
-    const handleDeleteTimetable = () => {
-        setDynamicClasses([]);
-        localStorage.removeItem("scheduled_classes");
-        setIsDeleteModalOpen(false);
-        alert("Timetable deleted successfully (Simulated)");
+    const handleDeleteTimetable = async () => {
+        if (!selectedTimetableId) {
+            toast.error("No timetable selected to delete.");
+            return;
+        }
+        try {
+            setIsActionLoading(true);
+            const res = await timetableApi.deleteTimetable(selectedTimetableId);
+            if (res.success) {
+                setDynamicClasses([]);
+                setIsDeleteModalOpen(false);
+                fetchTimetables();
+                fetchClasses();
+            }
+        } finally {
+            setIsActionLoading(false);
+        }
     };
 
     const getSlot = (day: string, period: number): LessonSlot | null => {
@@ -231,32 +299,53 @@ const TimetableCalendarPage: React.FC = () => {
                 </div>
 
                 {/* ── Actions Toolbar ── */}
-                <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-50 p-2 rounded-lg border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-2 ml-1">Management Actions</span>
+                <div className="flex flex-wrap items-center gap-3 mb-4 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 ml-1">Active Timetable</span>
+                        <select
+                            className="text-xs border rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            value={selectedTimetableId || ""}
+                            onChange={(e) => setSelectedTimetableId(Number(e.target.value))}
+                        >
+                            <option value="" disabled>Select Timetable</option>
+                            {timetables.map(t => (
+                                <option key={t.sem_time_table_id} value={t.sem_time_table_id}>
+                                    ID: {t.sem_time_table_id}
+                                </option>
+                            ))}
+                            {timetables.length === 0 && <option value="" disabled>No Timetables Found</option>}
+                        </select>
+                    </div>
 
-                    <button
-                        onClick={() => setIsCopyModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-blue-600 border border-blue-100 rounded-md text-xs font-medium hover:bg-blue-50 hover:border-blue-200 transition-all shadow-sm"
-                    >
-                        <Copy className="w-3.5 h-3.5" />
-                        Copy Class Day
-                    </button>
+                    <div className="h-8 w-px bg-gray-200 self-center mx-1"></div>
 
-                    <button
-                        onClick={() => setIsResetModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-orange-600 border border-orange-100 rounded-md text-xs font-medium hover:bg-orange-50 hover:border-orange-200 transition-all shadow-sm"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Reset Timetable Date
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block w-full mb-1 ml-1">Management Actions</span>
 
-                    <button
-                        onClick={() => setIsDeleteModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-red-600 border border-red-100 rounded-md text-xs font-medium hover:bg-red-50 hover:border-red-200 transition-all shadow-sm"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete Timetable
-                    </button>
+                        <button
+                            onClick={() => setIsCopyModalOpen(true)}
+                            className="flex items-center gap-2 px-3 py-1.5 bg-white text-blue-600 border border-blue-100 rounded-md text-xs font-medium hover:bg-blue-50 hover:border-blue-200 transition-all shadow-sm"
+                        >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy Class Day
+                        </button>
+
+                        <button
+                            onClick={() => setIsResetModalOpen(true)}
+                            className="flex items-center gap-2 px-3 py-1.5 bg-white text-orange-600 border border-orange-100 rounded-md text-xs font-medium hover:bg-orange-50 hover:border-orange-200 transition-all shadow-sm"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Reset Timetable Date
+                        </button>
+
+                        <button
+                            onClick={() => setIsDeleteModalOpen(true)}
+                            className="flex items-center gap-2 px-3 py-1.5 bg-white text-red-600 border border-red-100 rounded-md text-xs font-medium hover:bg-red-50 hover:border-red-200 transition-all shadow-sm"
+                        >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete Timetable
+                        </button>
+                    </div>
                 </div>
 
                 {/* ── Timetable Grid ── */}
@@ -323,13 +412,10 @@ const TimetableCalendarPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* ═══════════════════════════════════════════════════
-          MODAL — Lesson Schedule Details
-      ═══════════════════════════════════════════════════ */}
+            {/* ── Modals ── */}
             {selectedSlot && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-                        {/* Header */}
                         <div className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${selectedSlot.type === "lecture" ? "bg-blue-600" :
                             selectedSlot.type === "lab" ? "bg-green-600" :
                                 selectedSlot.type === "tutorial" ? "bg-yellow-500" : "bg-gray-500"
@@ -340,8 +426,6 @@ const TimetableCalendarPage: React.FC = () => {
                             </div>
                             <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
                         </div>
-
-                        {/* Body — Lesson Schedule Details */}
                         <div className="p-5 space-y-3">
                             <div className="bg-gray-50 rounded-lg p-4 space-y-3">
                                 {[
@@ -358,20 +442,7 @@ const TimetableCalendarPage: React.FC = () => {
                                     </div>
                                 ))}
                             </div>
-
-                            {/* Lesson notes / schedule */}
-                            <div>
-                                <p className="text-xs font-medium text-gray-600 mb-1">📝 Lesson Schedule / Notes</p>
-                                <div className="text-sm text-gray-700 bg-gray-50 rounded p-3 border text-xs leading-relaxed">
-                                    {selectedSlot.subject === "Web Technologies" ? (
-                                        <span>Topics covered: HTML5 semantics, CSS Grid & Flexbox, React component lifecycle, state management patterns. Assignment due: 28-Feb-2026.</span>
-                                    ) : (
-                                        <span>Refer to course plan for lecture topics. Materials are shared in the LMS portal under <em>Manage Share Materials</em>.</span>
-                                    )}
-                                </div>
-                            </div>
                         </div>
-
                         <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
                             <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Close</button>
                         </div>
@@ -379,9 +450,6 @@ const TimetableCalendarPage: React.FC = () => {
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Copy Class Day
-            ═══════════════════════════════════════════════════ */}
             {isCopyModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all">
@@ -394,14 +462,13 @@ const TimetableCalendarPage: React.FC = () => {
                         </div>
                         <div className="p-5 space-y-4">
                             <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Copy From</label>
-                                <select
+                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Source Date (Copy From)</label>
+                                <input
+                                    type="date"
                                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                                    value={copyFromDay}
-                                    onChange={(e) => setCopyFromDay(e.target.value)}
-                                >
-                                    {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
-                                </select>
+                                    value={copyFromDate}
+                                    onChange={(e) => setCopyFromDate(e.target.value)}
+                                />
                             </div>
                             <div className="flex justify-center">
                                 <div className="bg-blue-50 p-2 rounded-full">
@@ -409,30 +476,26 @@ const TimetableCalendarPage: React.FC = () => {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Copy To</label>
-                                <select
+                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Target Date (Copy To)</label>
+                                <input
+                                    type="date"
                                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                                    value={copyToDay}
-                                    onChange={(e) => setCopyToDay(e.target.value)}
-                                >
-                                    {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
-                                </select>
+                                    value={copyToDate}
+                                    onChange={(e) => setCopyToDate(e.target.value)}
+                                />
                             </div>
-                            <p className="text-[10px] text-gray-400 bg-gray-50 p-2 rounded italic">
-                                Note: This will replicate all schedule slots from {copyFromDay} to {copyToDay} for the current selected configuration.
-                            </p>
                         </div>
                         <div className="px-5 py-4 bg-gray-50 flex gap-2">
-                            <button onClick={() => setIsCopyModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">Cancel</button>
-                            <button onClick={handleCopyDay} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-md shadow-blue-200 transition-colors">Copy Day</button>
+                            <button onClick={() => setIsCopyModalOpen(false)} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors disabled:opacity-50">Cancel</button>
+                            <button onClick={handleCopyDay} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-70">
+                                {isActionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {isActionLoading ? 'Copying...' : 'Copy Day'}
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Reset Timetable Date
-            ═══════════════════════════════════════════════════ */}
             {isResetModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
@@ -444,36 +507,22 @@ const TimetableCalendarPage: React.FC = () => {
                             <button onClick={() => setIsResetModalOpen(false)} className="hover:opacity-75"><X className="w-5 h-5" /></button>
                         </div>
                         <div className="p-5 space-y-4">
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Select Date to Reset</label>
-                                <div className="relative">
-                                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input
-                                        type="date"
-                                        className="w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all"
-                                        value={resetDate}
-                                        onChange={(e) => setResetDate(e.target.value)}
-                                    />
-                                </div>
-                            </div>
                             <div className="bg-orange-50 p-3 rounded-lg flex gap-3 border border-orange-100">
                                 <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
-                                <p className="text-xs text-orange-700 leading-relaxed">
-                                    Warning: This will clear all manual schedule adjustments for the selected date. This action cannot be undone.
-                                </p>
+                                <p className="text-xs text-orange-700 leading-relaxed">Warning: This will clear all manual schedule adjustments for this timetable. This action cannot be undone.</p>
                             </div>
                         </div>
                         <div className="px-5 py-4 bg-gray-50 flex gap-2">
-                            <button onClick={() => setIsResetModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">Cancel</button>
-                            <button onClick={handleResetDate} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 shadow-md shadow-orange-200 transition-colors">Reset Date</button>
+                            <button onClick={() => setIsResetModalOpen(false)} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors disabled:opacity-50">Cancel</button>
+                            <button onClick={handleResetDate} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-70">
+                                {isActionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {isActionLoading ? 'Resetting...' : 'Reset Date'}
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Delete Timetable (Confirmation)
-            ═══════════════════════════════════════════════════ */}
             {isDeleteModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
@@ -482,17 +531,14 @@ const TimetableCalendarPage: React.FC = () => {
                                 <Trash2 className="w-8 h-8" />
                             </div>
                             <h3 className="text-lg font-bold text-gray-800 mb-2">Delete Timetable?</h3>
-                            <p className="text-sm text-gray-500 leading-relaxed">
-                                Are you sure you want to delete the entire timetable for
-                                <span className="font-semibold text-gray-700 ml-1">
-                                    {filters.department} - Sem {filters.semester} ({filters.section})
-                                </span>?
-                                <br />All scheduled classes will be permanently removed.
-                            </p>
+                            <p className="text-sm text-gray-500 leading-relaxed">Are you sure you want to delete this entire timetable? All scheduled classes will be permanently removed.</p>
                         </div>
                         <div className="px-6 py-4 bg-gray-50 flex gap-3">
-                            <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">No, Keep it</button>
-                            <button onClick={handleDeleteTimetable} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 shadow-md shadow-red-200 transition-colors">Yes, Delete All</button>
+                            <button onClick={() => setIsDeleteModalOpen(false)} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors disabled:opacity-50">No, Keep it</button>
+                            <button onClick={handleDeleteTimetable} disabled={isActionLoading} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-70">
+                                {isActionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {isActionLoading ? 'Deleting...' : 'Yes, Delete All'}
+                            </button>
                         </div>
                     </div>
                 </div>

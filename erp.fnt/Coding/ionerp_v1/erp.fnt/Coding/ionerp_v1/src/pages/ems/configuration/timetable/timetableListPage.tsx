@@ -1,0 +1,461 @@
+import React, { useState, useEffect } from "react";
+import { api } from "../../../../services/api";
+
+const TimetableListPage: React.FC = () => {
+ 
+  const departments = [
+    { id: 1, name: "Computer Science" },
+    { id: 2, name: "Electronics" },
+    { id: 3, name: "Mechanical" },
+  ];
+
+const [loading, setLoading] = useState(false);
+const [error, setError] = useState("");
+
+const [timetableData, setTimetableData] = useState<any[]>([]);
+ const [selectedDepartment, setSelectedDepartment] = useState("");
+const [showEditPopup, setShowEditPopup] = useState(false);
+const [editingRow, setEditingRow] = useState<any>(null);
+const [showTimetableModal, setShowTimetableModal] = useState(false);
+
+const [selectedCourse, setSelectedCourse] = useState("");
+const [selectedSemester, setSelectedSemester] = useState("");
+const [selectedSection, setSelectedSection] = useState("");
+
+const fetchTimetable = async () => {
+  try {
+    setLoading(true);
+
+    const response = await api.get("/api/v1/timetable/timetables", {
+      params: {
+        term: selectedSemester || "1",
+        section: selectedSection || "A",
+      },
+    });
+
+    setTimetableData(response.data as any[]);
+  } catch (error) {
+    console.error("Error fetching timetable:", error);
+  } finally {
+    setLoading(false);
+  }
+};
+useEffect(() => {
+  fetchTimetable();
+}, []);
+
+const handleApply = () => {
+  fetchTimetable();
+};
+
+
+  return (
+    <div style={pageStyle}>
+
+      {error && (
+  <div style={{
+    backgroundColor: "#fee2e2",
+    color: "#991b1b",
+    padding: "10px",
+    borderRadius: "6px",
+    marginBottom: "15px"
+  }}>
+    {error}
+  </div>
+)}
+      <div style={{ marginBottom: "20px" }}>
+  <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600 }}>
+    📅 Timetable Management
+  </h1>
+  <p style={{ margin: "4px 0 0", color: "#6b7280", fontSize: "14px" }}>
+    View and manage class schedules for each department and semester.
+  </p>
+</div>
+
+      {/* Filters */}
+      <div style={filterCard}>
+       <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Department
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedDepartment}
+    onChange={(e) => setSelectedDepartment(e.target.value)}
+  >
+    <option value="">Select Department</option>
+    {departments.map((d) => (
+      <option key={d.id} value={d.id}>{d.name}</option>
+    ))}
+  </select>
+</div>
+
+<div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Course
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedCourse}
+    onChange={(e) => setSelectedCourse(e.target.value)}
+  >
+    <option value="">Select Course</option>
+    <option value="BCA">BCA</option>
+    <option value="BSc">B.Sc</option>
+    <option value="BTech">B.Tech</option>
+  </select>
+</div>
+
+     <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Semester
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedSemester}
+    onChange={(e) => setSelectedSemester(e.target.value)}
+  >
+    <option value="">Select Semester</option>
+    <option value="1">Semester 1</option>
+    <option value="2">Semester 2</option>
+    <option value="3">Semester 3</option>
+    <option value="4">Semester 4</option>
+  </select>
+</div>
+
+     <div style={{ display: "flex", flexDirection: "column" }}>
+  <label style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+    Section
+  </label>
+  <select
+    style={selectStyle}
+    value={selectedSection}
+    onChange={(e) => setSelectedSection(e.target.value)}
+  >
+    <option value="">Select Section</option>
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="C">C</option>
+  </select>
+</div>
+        <button style={applyBtn} onClick={handleApply}>
+  Apply
+</button>
+      </div>
+
+
+      {/* Table */}
+      <div style={{ marginBottom: "15px", textAlign: "right" }}>
+  <button
+    style={{
+      backgroundColor: "#4f46e5",
+      color: "#fff",
+      padding: "8px 16px",
+      borderRadius: "6px",
+      border: "none",
+      cursor: "pointer"
+    }}
+    onClick={() => setShowTimetableModal(true)}
+  >
+    View Timetable
+  </button>
+</div>
+
+      <div style={tableWrapper}>
+        <table style={tableStyle}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Day</th>
+              <th style={thStyle}>Time</th>
+              <th style={thStyle}>Subject</th>
+              <th style={thStyle}>Faculty</th>
+              <th style={thStyle}>Room</th>
+              <th style={thStyle}>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+  {loading ? (
+    <tr>
+      <td colSpan={6} style={{ textAlign: "center", padding: "30px" }}>
+        Loading timetable...
+      </td>
+    </tr>
+  ) : timetableData.length === 0 ? (
+    <tr>
+      <td colSpan={6} style={{ textAlign: "center", padding: "40px" }}>
+  <div style={{ fontSize: "40px" }}>📅</div>
+  <div style={{ fontWeight: "600", fontSize: "18px", marginTop: "10px" }}>
+    No Timetable Available
+  </div>
+  <div style={{ color: "#6b7280", marginTop: "6px" }}>
+    Select filters above and click Apply to load the timetable
+  </div>
+</td>
+    </tr>
+  ) : (
+    timetableData.map((row) => (
+      <tr
+  key={row.id}
+  style={{ cursor: "pointer" }}
+  onMouseEnter={(e) =>
+    (e.currentTarget.style.backgroundColor = "#f9fafb")
+  }
+  onMouseLeave={(e) =>
+    (e.currentTarget.style.backgroundColor = "transparent")
+  }
+>
+        <td style={tdStyle}>{row.day}</td>
+        <td style={tdStyle}>{row.time}</td>
+        <td style={tdStyle}>{row.subject}</td>
+        <td style={tdStyle}>{row.faculty}</td>
+        <td style={tdStyle}>{row.room}</td>
+        <td style={tdStyle}>
+          <button
+            style={editBtn}
+            onClick={() => {
+              setEditingRow(row);
+              setShowEditPopup(true);
+            }}
+          >
+            Edit
+          </button>
+        </td>
+      </tr>
+    ))
+  )}
+</tbody>
+        </table>
+      </div>
+
+      {/* Edit Popup */}
+      {showEditPopup && (
+        <div style={popupOverlay}>
+          <div style={popupBox}>
+            <h3>Edit Timetable</h3>
+
+            <input
+  style={inputStyle}
+  value={editingRow?.subject || ""}
+  onChange={(e) =>
+    setEditingRow({ ...editingRow, subject: e.target.value })
+  }
+/>
+
+<input
+  style={inputStyle}
+  value={editingRow?.faculty || ""}
+  onChange={(e) =>
+    setEditingRow({ ...editingRow, faculty: e.target.value })
+  }
+/>
+
+<input
+  style={inputStyle}
+  value={editingRow?.time || ""}
+  onChange={(e) =>
+    setEditingRow({ ...editingRow, time: e.target.value })
+  }
+/>
+
+<input
+  style={inputStyle}
+  value={editingRow?.room || ""}
+  onChange={(e) =>
+    setEditingRow({ ...editingRow, room: e.target.value })
+  }
+/>
+
+            <div style={{ textAlign: "right", marginTop: "15px" }}>
+              <button style={cancelBtn} onClick={() => setShowEditPopup(false)}>Cancel</button>
+             <button
+  style={saveBtn}
+  onClick={() => {
+    const updated = timetableData.map((item) =>
+      item.id === editingRow.id ? editingRow : item
+    );
+
+    setTimetableData(updated);
+    setShowEditPopup(false);
+  }}
+>
+  Save
+</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Timetable Modal */}
+{showTimetableModal && (
+  <div style={popupOverlay}>
+    <div style={{ ...popupBox, width: "600px" }}>
+      <h3 style={{ marginBottom: "15px", fontSize: "18px", fontWeight: 600 }}>
+  📅 Timetable Preview
+</h3>
+
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={thStyle}>Day</th>
+            <th style={thStyle}>Time</th>
+            <th style={thStyle}>Subject</th>
+            <th style={thStyle}>Faculty</th>
+            <th style={thStyle}>Room</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {timetableData.length === 0 ? (
+            <tr>
+              <td colSpan={5} style={{ textAlign: "center", padding: "20px" }}>
+                No timetable available
+              </td>
+            </tr>
+          ) : (
+            timetableData.map((row) => (
+              <tr key={row.id}>
+                <td style={tdStyle}>{row.day}</td>
+                <td style={tdStyle}>{row.time}</td>
+                <td style={tdStyle}>{row.subject}</td>
+                <td style={tdStyle}>{row.faculty}</td>
+                <td style={tdStyle}>{row.room}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+
+      <div style={{ marginTop: "20px", textAlign: "right" }}>
+
+  <button
+    style={{
+      padding: "6px 12px",
+      backgroundColor: "#16a34a",
+      color: "#fff",
+      border: "none",
+      borderRadius: "4px",
+      marginRight: "10px",
+      cursor: "pointer"
+    }}
+    onClick={() => alert("Export feature will be connected to backend API")}
+  >
+    Export PDF
+  </button>
+
+  <button
+    style={cancelBtn}
+    onClick={() => setShowTimetableModal(false)}
+  >
+    Close
+  </button>
+
+</div>
+    </div>
+  </div>
+)}
+    </div>
+  );
+};
+
+
+
+const pageStyle: React.CSSProperties = {
+  padding: "24px",
+  backgroundColor: "#f9fafb",
+  minHeight: "100vh",
+};
+
+const filterCard: React.CSSProperties = {
+  display: "flex",
+  gap: "20px",
+  padding: "20px",
+  backgroundColor: "#fff",
+  borderRadius: "10px",
+  marginBottom: "24px",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+};
+
+const selectStyle: React.CSSProperties = {
+  padding: "8px",
+  minWidth: "160px",
+};
+
+const applyBtn: React.CSSProperties = {
+  padding: "8px 16px",
+  backgroundColor: "#2563eb",
+  color: "#fff",
+  border: "none",
+  borderRadius: "4px",
+  cursor: "pointer",
+};
+
+const tableWrapper: React.CSSProperties = {
+  backgroundColor: "#fff",
+  borderRadius: "8px",
+  padding: "16px",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+};
+
+const tableStyle: React.CSSProperties = {
+  width: "100%",
+  borderCollapse: "collapse",
+};
+
+const thStyle: React.CSSProperties = {
+  textAlign: "left",
+  padding: "10px",
+  borderBottom: "1px solid #e5e7eb",
+  backgroundColor: "#f3f4f6",
+};
+
+const tdStyle: React.CSSProperties = {
+  padding: "12px",
+  borderBottom: "1px solid #e5e7eb",
+  transition: "background-color 0.2s",
+};
+
+const editBtn: React.CSSProperties = {
+  padding: "6px 12px",
+  backgroundColor: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: "4px",
+  cursor: "pointer",
+};
+
+const popupOverlay: React.CSSProperties = {
+  position: "fixed",
+  inset: 0,
+  backgroundColor: "rgba(0,0,0,0.4)",
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+};
+
+const popupBox: React.CSSProperties = {
+  backgroundColor: "#fff",
+  padding: "20px",
+  width: "320px",
+  borderRadius: "8px",
+};
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "8px",
+  marginTop: "10px",
+};
+
+const cancelBtn: React.CSSProperties = {
+  padding: "6px 12px",
+  marginRight: "10px",
+};
+
+const saveBtn: React.CSSProperties = {
+  padding: "6px 12px",
+  backgroundColor: "#2563eb",
+  color: "#fff",
+  border: "none",
+};
+
+export default TimetableListPage;

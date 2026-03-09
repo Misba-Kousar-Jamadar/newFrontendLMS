@@ -95,6 +95,17 @@ import { Outlet } from "react-router-dom";
 // import AnalysisReport from "../pages/ems/reports/AnalysisReport/AnalysisReport";
 import ChangePasswordPage from "../pages/changepassword";
 import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/ManageTopicInstructor";
+import ManageShareMaterialsPage from "../pages/ems/manageshare/ManageShareMaterialsPage";
+import TimetableCalendarPage from "../pages/ems/timetableCalendar/TimetableCalendarPage";
+import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
+
+import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
+
+import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
+import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
+import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
+import ScheduleClassManagement from "../pages/ScheduleClassManagement/ScheduleClassManagement";
+import ClassManagementPage from "../pages/ClassManagement/ClassManagementPage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -197,19 +208,73 @@ export const EMSROUTE = [
   },
 
   {
-  name: "LMS",
-  href: "",
-  element: Outlet,
-  roles: [],
-  subItems: [
-    {
-      name: "Manage Topic Instructor",
-      href: "manage-topic-instructor",
-      roles: [],
-      element: ManageTopicInstructor,
-    },
-  ],
-},
+    name: "LMS",
+    href: "",
+    element: Outlet,
+    roles: [],
+    subItems: [
+      {
+        name: "Manage Topic Instructor",
+        href: "manage-topic-instructor",
+        roles: [],
+        element: ManageTopicInstructor,
+      },
+      {
+        name: "Manage Share Materials",
+        href: "manage-share-materials",
+        roles: [],
+        element: ManageShareMaterialsPage,
+      },
+      {
+        name: "Timetable",
+        href: "timetable",
+        roles: [],
+        element: TimetableListPage,
+      },
+      {
+        name: "Timetable Calendar",
+        href: "timetable-calendar",
+        roles: [],
+        element: TimetableCalendarPage,
+      },
+      {
+        name: "Manage Quiz",
+        href: "manage-quiz",
+        roles: [],
+        element: ManageQuizPage,
+      },
+      {
+        name: "Receive Announcement",
+        href: "receive-announcement",
+        roles: [],
+        element: ReceiveAnnouncementPage,
+      },
+      {
+        name: "Send Announcement",
+        href: "send-announcement",
+        roles: [],
+        element: SendAnnouncementPage,
+      },
+      {
+        name: "Manage Assignment",
+        href: "manage-assignment",
+        roles: [],
+        element: ManageAssignmentPage,
+      },
+      {
+        name: "Scheduled Classes",
+        href: "scheduled-classes",
+        roles: [],
+        element: ScheduleClassManagement,
+      },
+      {
+        name: "Class Management",
+        href: "class-management",
+        roles: [],
+        element: ClassManagementPage,
+      },
+    ],
+  },
   // {
   //   name: "Academics",
   //   href: "",

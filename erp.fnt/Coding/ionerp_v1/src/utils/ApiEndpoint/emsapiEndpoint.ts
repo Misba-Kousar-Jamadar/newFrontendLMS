@@ -1,3 +1,4 @@
+
 export const ApiEndpoint = {
   login: "api/v1/auth/login",
   change_password: "api/v1/auth/change-password",
@@ -42,7 +43,9 @@ export const ApiEndpoint = {
     fetch_gc_sem: "comman_function/get_gc_sem",
     upload_gc_csv: "grade_card_no/upload_gc_csv",
     fetch_gc: "grade_card_no/fetch_gc",
-  }, allMaster: {
+   },
+  
+  allMaster: {
     get_all_masters_list: "all_master/all_masters_list",
     get_all_org_info: "",
     parents_occupation_master_list: "all_master/parents_occupation_master_list",
@@ -66,20 +69,32 @@ export const ApiEndpoint = {
     save_city: "all_master/save_city",
     course_occasion_type_list: "all_master/course_occasion_type_list",
   },
+
   academicBatch: {
     grade_type_details: "academic_batch/grade_type_details",
     getTabledata: "comman_function/academic_batch_list",
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
 
+  // ✅ Topic Management Endpoints - 15 APIs used in frontend
   topic: {
-  courseList: "/api/v1/topic/course_list",
-  sectionList: "/api/v1/topic/section_list",
-  importTopic: "/api/v1/topic/import_topic",
-  topicList: "/api/v1/topic/topic_list",
-  updateTopic: "/api/v1/topic/update_topic",
-  deleteTopic: "/api/v1/topic/delete_topic",
-},
-
-
+    curriculumList: "/api/v1/topic/curriculum_list",
+    semesterList: "/api/v1/topic/semester_list",
+    courseList: "/api/v1/topic/course_list",
+    sectionList: "/api/v1/topic/section_list_post",
+    topicList: "/api/v1/topic/topic_list",
+    instructorList: "/api/v1/topic/instructor_list",
+    importCudosTopics: "/api/v1/topic/import_cudos_topics",
+    topicSchedules: "/api/v1/topic/topic_schedules",
+    updateSchedule: "/api/v1/topic/update_schedule",
+    addSchedule: "/api/v1/topic/add_schedule",
+    addExtraClass: "/api/v1/topic/add_extra_class",
+    updateMapping: "/api/v1/topic/update_mapping",
+    addNewTopic: "/api/v1/topic/add_new_topic",
+    updateTopic: "/api/v1/topic/update_topic",
+    deleteTopic: "/api/v1/topic/delete_topic",
+  },
+  
+  
 } as const;
+

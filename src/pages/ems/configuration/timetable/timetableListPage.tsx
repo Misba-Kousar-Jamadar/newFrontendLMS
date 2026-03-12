@@ -25,12 +25,15 @@ const TimetableListPage: React.FC = () => {
     try {
       setLoading(true);
 
-      const response = await api.get("/api/v1/timetable/timetables", {
-        params: {
-          term: selectedSemester || "1",
-          section: selectedSection || "A",
+      const response = await api.get(
+        "http://127.0.0.1:8000/api/v1/timetable/timetables",
+        {
+          params: {
+            term: selectedSemester || "1",
+            section: selectedSection || "A",
+          },
         },
-      });
+      );
 
       setTimetableData(response.data as any[]);
     } catch (error) {

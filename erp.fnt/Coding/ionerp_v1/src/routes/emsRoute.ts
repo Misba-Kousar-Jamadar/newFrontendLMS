@@ -94,7 +94,7 @@ import { Outlet } from "react-router-dom";
 // import EligibilityListReport from "../pages/ems/reports/EligibilityListReport/EligibilityListReport";
 // import AnalysisReport from "../pages/ems/reports/AnalysisReport/AnalysisReport";
 import ChangePasswordPage from "../pages/changepassword";
-import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/importTopics/ManageTopicInstructor";
+import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/ManageTopicInstructor";
 import ManageShareMaterialsPage from "../pages/ems/manageshare/ManageShareMaterialsPage";
 import TimetableCalendarPage from "../pages/ems/timetableCalendar/TimetableCalendarPage";
 import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";

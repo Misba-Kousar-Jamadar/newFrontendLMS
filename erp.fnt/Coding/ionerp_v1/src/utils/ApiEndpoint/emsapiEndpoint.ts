@@ -1,4 +1,3 @@
-
 export const ApiEndpoint = {
   login: "api/v1/auth/login",
   change_password: "api/v1/auth/change-password",
@@ -43,7 +42,7 @@ export const ApiEndpoint = {
     fetch_gc_sem: "comman_function/get_gc_sem",
     upload_gc_csv: "grade_card_no/upload_gc_csv",
     fetch_gc: "grade_card_no/fetch_gc",
-   },
+  },
   
   allMaster: {
     get_all_masters_list: "all_master/all_masters_list",
@@ -76,14 +75,20 @@ export const ApiEndpoint = {
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
 
-  // ✅ Topic Management Endpoints - 15 APIs used in frontend
+  // ✅ FIXED: Topic Management Endpoints
   topic: {
-    curriculumList: "/api/v1/topic/curriculum_list",
+    // ✅ Add leading slash if missing
+    curriculumList: "/api/v1/topic/curriculum_list",  // Note the leading /
     semesterList: "/api/v1/topic/semester_list",
     courseList: "/api/v1/topic/course_list",
     sectionList: "/api/v1/topic/section_list_post",
+    importTopic: "/api/v1/topic/import_topic",
     topicList: "/api/v1/topic/topic_list",
+    deleteTopic: "/api/v1/topic/delete_topic",
+    updateTopic: "/api/v1/topic/update_topic",
     instructorList: "/api/v1/topic/instructor_list",
+    updateInstructor: "/api/v1/topic/update_instructor",
+    cudosTopics: "/api/v1/topic/cudos_topics",
     importCudosTopics: "/api/v1/topic/import_cudos_topics",
     topicSchedules: "/api/v1/topic/topic_schedules",
     updateSchedule: "/api/v1/topic/update_schedule",
@@ -91,10 +96,7 @@ export const ApiEndpoint = {
     addExtraClass: "/api/v1/topic/add_extra_class",
     updateMapping: "/api/v1/topic/update_mapping",
     addNewTopic: "/api/v1/topic/add_new_topic",
-    updateTopic: "/api/v1/topic/update_topic",
-    deleteTopic: "/api/v1/topic/delete_topic",
   },
   
   
 } as const;
-

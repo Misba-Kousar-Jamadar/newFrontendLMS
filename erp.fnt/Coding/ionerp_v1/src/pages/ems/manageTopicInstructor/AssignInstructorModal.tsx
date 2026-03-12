@@ -40,52 +40,78 @@ interface AssignInstructorModalProps {
   close: () => void;
   refresh: () => void;
   topics: Topic[];
+  updateTopicInTable?: (topicId: number, updates: Partial<Topic>) => void;
+  addTopicToTable?: (newTopic: Topic) => void;
 }
 
-export default function AssignInstructorModal({ filters, close, refresh, topics: allTopics }: AssignInstructorModalProps) {
-  console.log("DEBUG: AssignInstructorModal rendered with filters:", filters, "topics:", allTopics);
+export default function AssignInstructorModal({ filters, close, refresh, topics: allTopics, updateTopicInTable, addTopicToTable }: AssignInstructorModalProps) {
+  console.log("DEBUG: AssignInstructorModal rendered with filters:", filters, "topics from parent:", allTopics);
   const topicService = useTopicService();
 
   const [topics, setTopics] = useState<TopicWithInstructor[]>([]);
   const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [loading, setLoading] = useState(false);
+  const [importingTopics, setImportingTopics] = useState(false);
 
-  // Validate filters before making API calls
   const isValidFilters = filters.course && filters.semester && filters.section && filters.curriculum;
 
   useEffect(() => {
-    if (allTopics && allTopics.length > 0) {
-      // Use the passed topics from parent component
+    if (isValidFilters) {
+      loadCudosTopics();
+      loadInstructors();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isValidFilters]);
+
+  const loadCudosTopics = async () => {
+    try {
+      setLoading(true);
+      
+      const allTopicsRes: any = await topicService.getTopicList({
+        course_id: filters.course,
+        semester_id: filters.semester,
+        section_id: filters.section
+      });
+      
+      console.log("DEBUG: All topics response:", allTopicsRes);
+      const allTopicsArray = Array.isArray(allTopicsRes) ? allTopicsRes : (allTopicsRes?.data || []);
+      
+      if (allTopicsArray.length > 0) {
+        const topicsWithInstructor: TopicWithInstructor[] = (allTopicsArray as any[]).map((t: any) => ({
+          ...t,
+          topic_id: t.topic_id,
+          topic_title: t.topic_title,
+          topic_code: t.topic_code,
+          topic_hrs: t.topic_hrs,
+          num_of_sessions: t.num_of_sessions,
+          mapping_id: t.mapping_id || t.inst_map_id || null,
+          instructor_id: t.instructor_id,
+          instructor_name: t.instructor_name || "Not Assigned",
+          selectedInstructor: t.instructor_id || null
+        }));
+        setTopics(topicsWithInstructor);
+      } else {
+        const topicsWithInstructor: TopicWithInstructor[] = allTopics.map((t: Topic) => ({
+          ...t,
+          selectedInstructor: t.instructor_id || null
+        }));
+        setTopics(topicsWithInstructor);
+      }
+    } catch (error) {
+      console.error("Error loading topics", error);
       const topicsWithInstructor: TopicWithInstructor[] = allTopics.map((t: Topic) => ({
         ...t,
         selectedInstructor: t.instructor_id || null
       }));
       setTopics(topicsWithInstructor);
+    } finally {
+      setLoading(false);
     }
-    
-    // Only load instructors if filters are valid
-    if (isValidFilters) {
-      loadInstructors();
-    }
-  }, [allTopics, isValidFilters]);
+  };
 
-  // -------------------------
-  // Load Instructors
-  // -------------------------
   const loadInstructors = async () => {
-    console.log("DEBUG: loadInstructors called with course_id:", filters.course);
-    
-    if (!filters.course) {
-      console.warn("Cannot load instructors: course_id is missing");
-      return;
-    }
-    
     try {
-      console.log("DEBUG: Calling getInstructorList API...");
-      const res: any = await topicService.getInstructorList({
-        course_id: filters.course
-      });
-
+      const res: any = await topicService.getInstructorList();
       console.log("DEBUG: Instructor list response:", res);
       const data = Array.isArray(res) ? res : (res?.data || []);
       console.log("DEBUG: Processed instructor data:", data);
@@ -95,9 +121,6 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
     }
   };
 
-  // -------------------------
-  // Handle Instructor Selection for each topic
-  // -------------------------
   const handleInstructorChange = (topicId: number, instructorId: number) => {
     setTopics(prev => prev.map(t => 
       t.topic_id === topicId 
@@ -106,73 +129,84 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
     ));
   };
 
-  // -------------------------
-  // Import/Update Topics
-  // -------------------------
   const importTopics = async () => {
-    console.log("DEBUG: importTopics called");
-    console.log("DEBUG: topics state:", topics);
-    console.log("DEBUG: filters:", filters);
-    
     try {
-      // Get topics that have an instructor selected
-      const topicsToProcess = topics.filter(t => t.selectedInstructor !== null && t.selectedInstructor !== undefined);
-      console.log("DEBUG: topicsToProcess:", topicsToProcess);
+      const topicsToProcess = topics.filter(t => t.selectedInstructor !== null);
       
       if (topicsToProcess.length === 0) {
-        alert("Please select an instructor for at least one topic.");
+        alert("Please select instructors for at least one topic.");
         return;
       }
 
-      setLoading(true);
+      setImportingTopics(true);
       
-      // Process each topic: import new ones, update existing ones
+      // Process each topic
       for (const topic of topicsToProcess) {
-        console.log("DEBUG: Processing topic:", topic);
+        const instructor = instructors.find(i => i.value === topic.selectedInstructor);
+        const instructorName = instructor ? instructor.label : "Assigned";
         
         if (topic.mapping_id) {
           // Update existing mapping
-          console.log("DEBUG: Updating mapping_id:", topic.mapping_id, "with instructor_id:", topic.selectedInstructor);
           await topicService.updateMapping(topic.mapping_id, {
-            instructor_id: topic.selectedInstructor!
+            instructor_id: topic.selectedInstructor || 0
           });
-          console.log("DEBUG: Mapping updated successfully");
+          
+          // Update in table directly without refresh
+          if (updateTopicInTable) {
+            updateTopicInTable(topic.topic_id, {
+              instructor_id: topic.selectedInstructor || undefined,
+              instructor_name: instructorName
+            });
+          }
         } else {
           // Import new topic
-          console.log("DEBUG: Importing new topic with instructor_id:", topic.selectedInstructor);
-          await topicService.importCudosTopics({
+          const response: any = await topicService.importCudosTopics({
             course_id: filters.course,
             semester_id: filters.semester,
             section_id: filters.section,
             topic_ids: [topic.topic_id],
-            instructor_id: topic.selectedInstructor!,
+            instructor_id: topic.selectedInstructor || 0,
             academic_batch_id: filters.curriculum
           });
-          console.log("DEBUG: Topic imported successfully");
+          
+          // Add to table directly without refresh
+          if (addTopicToTable) {
+            const mappingId = response?.data?.[0]?.mapping_id || response?.mapping_id;
+            addTopicToTable({
+              id: Date.now(),
+              topic_id: topic.topic_id,
+              topic_title: topic.topic_title,
+              topic_code: topic.topic_code,
+              topic_hrs: topic.topic_hrs,
+              num_of_sessions: topic.num_of_sessions,
+              course_id: filters.course,
+              section_id: filters.section,
+              instructor_id: topic.selectedInstructor || undefined,
+              instructor_name: instructorName,
+              mapping_id: mappingId,
+              is_imported: true
+            });
+          }
         }
       }
       
-      alert("Successfully assigned instructor");
-      refresh();
+      alert("Topics imported/updated successfully!");
       close();
     } catch (error) {
       console.error("Error importing topics", error);
       alert("Error importing topics");
     } finally {
-      setLoading(false);
+      setImportingTopics(false);
     }
   };
 
-  // -------------------------
-  // UI
-  // -------------------------
   return (
     <div className="modal show d-block" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1050, backgroundColor: 'rgba(0,0,0,0.5)', overflowY: 'auto' }}>
       <div className="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
         <div className="modal-content">
           <div className="modal-header bg-primary text-white">
             <h5 className="modal-title">
-              Assign/Update Topic Instructors
+              Import Topics & Assign Instructors
             </h5>
             <button
               type="button"
@@ -193,19 +227,20 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
                 <div className="spinner-border text-primary" role="status">
                   <span className="visually-hidden">Loading...</span>
                 </div>
+                <p className="mt-2">Loading topics...</p>
               </div>
             )}
 
             {!loading && topics.length === 0 && (
               <div className="alert alert-info">
-                No topics available. Please select a valid course/section combination.
+                No topics available for import. All topics may have already been imported.
               </div>
             )}
 
             {!loading && topics.length > 0 && (
               <>
                 <div className="alert alert-info mb-3">
-                  <strong>Instructions:</strong> Select or change instructors for topics, then click "Save Changes"
+                  <strong>Instructions:</strong> Select instructors for topics you want to import, then click "Import Topics"
                 </div>
                 
                 <div className="table-responsive">
@@ -217,7 +252,7 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
                         <th>Topic Code</th>
                         <th>Hours</th>
                         <th>Current Instructor</th>
-                        <th>Assign Instructor</th>
+                        <th>Select Instructor</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -226,7 +261,7 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
                           <td>{index + 1}</td>
                           <td>{topic.topic_title}</td>
                           <td>{topic.topic_code}</td>
-                          <td>{topic.topic_hrs} hrs</td>
+                          <td>{topic.topic_hrs || topic.num_of_sessions || "-"} hrs</td>
                           <td>
                             {topic.instructor_name || "Not Assigned"}
                           </td>
@@ -265,9 +300,9 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
               type="button"
               className="btn btn-primary"
               onClick={importTopics}
-              disabled={loading || topics.length === 0 || !isValidFilters}
+              disabled={importingTopics || topics.length === 0 || !isValidFilters}
             >
-              {loading ? 'Saving...' : 'Save Changes'}
+              {importingTopics ? 'Importing...' : 'Import Topics'}
             </button>
           </div>
         </div>
@@ -275,3 +310,4 @@ export default function AssignInstructorModal({ filters, close, refresh, topics:
     </div>
   );
 }
+

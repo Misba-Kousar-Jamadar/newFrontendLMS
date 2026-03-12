@@ -1,4 +1,3 @@
-
 import { useAxios } from "../../hooks/useAxios";
 import { ApiEndpoint } from "../../utils/ApiEndpoint/emsapiEndpoint";
 
@@ -48,11 +47,13 @@ export const useTopicService = () => {
 
   // =====================================================
   // ✅ Get Course List
+  // 🔥 FIX: payload optional so dropdown can load all
   // =====================================================
   const getCourseList = async (
     payload: { curriculum_id?: number; semester_id?: number } = {}
   ) => {
     try {
+      // Debugging: Log API endpoint and payload
       console.log("DEBUG: API Endpoint:", ApiEndpoint.topic.courseList);
       console.log("DEBUG: Payload:", payload);
 
@@ -61,6 +62,7 @@ export const useTopicService = () => {
         "post",
         payload
       );
+      // Debugging: Log API response
       console.log("DEBUG: API Response:", response);
       console.log("✅ Course List fetched:", response);
       return response || [];
@@ -72,6 +74,7 @@ export const useTopicService = () => {
 
   // =====================================================
   // ✅ Get Section List
+  // 🔥 FIX: payload optional so dropdown can load all
   // =====================================================
   const getSectionList = async (
     payload: { course_id?: number; semester_id?: number; academic_batch_id?: number } = {}
@@ -91,6 +94,24 @@ export const useTopicService = () => {
   };
 
   // =====================================================
+  // ✅ Import Topic
+  // =====================================================
+  const importTopic = async (payload: any) => {
+    try {
+      const response = await customApiCall(
+        ApiEndpoint.topic.importTopic,
+        "post",
+        payload
+      );
+      console.log("✅ Topic imported:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error importing topic:", error);
+      throw error;
+    }
+  };
+
+  // =====================================================
   // ✅ Get Topic List
   // =====================================================
   const getTopicList = async (payload: {
@@ -105,6 +126,7 @@ export const useTopicService = () => {
         payload
       );
       console.log("✅ Topic List fetched:", response);
+      // Handle response - could be direct array or wrapped in {status, data, message}
       const data = Array.isArray(response) ? response : (response?.data ?? []);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -114,19 +136,96 @@ export const useTopicService = () => {
   };
 
   // =====================================================
-  // ✅ Get Instructor List
+  // ✅ Update Topic
   // =====================================================
-  const getInstructorList = async (payload?: { course_id?: number }) => {
+  const updateTopic = async (topicId: number, payload: any) => {
     try {
-      const response = await customApiCall<any, any[]>(
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateTopic}/${topicId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Topic updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating topic:", error);
+      throw error;
+    }
+  };
+
+  // =====================================================
+  // ✅ Delete Topic
+  // =====================================================
+  const deleteTopic = async (topicId: number) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.deleteTopic}/${topicId}`,
+        "delete"
+      );
+      console.log("✅ Topic deleted:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error deleting topic:", error);
+      throw error;
+    }
+  };
+
+  // =====================================================
+  // ✅ Get Instructor List (GET method from backend)
+  // =====================================================
+  const getInstructorList = async () => {
+    try {
+      const response: any = await customApiCall<any, any[]>(
         ApiEndpoint.topic.instructorList,
         "get",
-        undefined
+        {}
       );
       console.log("✅ Instructor List fetched:", response);
-      return response || [];
+      // Handle response - could be array or have data property
+      const data = Array.isArray(response) ? response : ((response as any)?.data || []);
+      return data;
     } catch (error) {
       console.error("❌ Error fetching instructor list:", error);
+      return [];
+    }
+  };
+
+  // =====================================================
+  // ✅ Update Instructor (using update_instructor API)
+  // =====================================================
+  const updateInstructor = async (mappingId: number, payload: { course_instructor_id: number }) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateInstructor}/${mappingId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Instructor updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating instructor:", error);
+      throw error;
+    }
+  };
+
+  // =====================================================
+  // ✅ Get Cudos Topics (Not yet imported)
+  // =====================================================
+  const getCudosTopics = async (payload: {
+    course_id: number;
+    semester_id: number;
+    section_id: number;
+  }) => {
+    try {
+      const response = await customApiCall<any, any[]>(
+        ApiEndpoint.topic.cudosTopics,
+        "post",
+        payload
+      );
+      console.log("✅ Cudos Topics fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching cudos topics:", error);
       return [];
     }
   };
@@ -288,54 +387,19 @@ export const useTopicService = () => {
     }
   };
 
-  // =====================================================
-  // ✅ Update Topic
-  // =====================================================
-  const updateTopic = async (topicId: number, payload: {
-    topic_title: string;
-    topic_code: string;
-    topic_content?: string;
-    topic_hrs?: string;
-    num_of_sessions?: number;
-  }) => {
-    try {
-      const response = await customApiCall(
-        `${ApiEndpoint.topic.updateTopic}/${topicId}`,
-        "put",
-        payload
-      );
-      console.log("✅ Topic updated:", response);
-      return response;
-    } catch (error) {
-      console.error("❌ Error updating topic:", error);
-      throw error;
-    }
-  };
-
-  // =====================================================
-  // ✅ Delete Topic
-  // =====================================================
-  const deleteTopic = async (topicId: number) => {
-    try {
-      const response = await customApiCall(
-        `${ApiEndpoint.topic.deleteTopic}/${topicId}`,
-        "delete"
-      );
-      console.log("✅ Topic deleted:", response);
-      return response;
-    } catch (error) {
-      console.error("❌ Error deleting topic:", error);
-      throw error;
-    }
-  };
-
   return {
     getCurriculumList,
     getSemesterList,
     getCourseList,
     getSectionList,
+    importTopic,
     getTopicList,
+    updateTopic,
+    deleteTopic,
+    // New methods
     getInstructorList,
+    updateInstructor,
+    getCudosTopics,
     importCudosTopics,
     getTopicSchedules,
     updateSchedule,
@@ -343,8 +407,6 @@ export const useTopicService = () => {
     addExtraClass,
     updateMapping,
     addNewTopic,
-    updateTopic,
-    deleteTopic,
   };
 };
 

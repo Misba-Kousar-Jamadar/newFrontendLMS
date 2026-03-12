@@ -270,7 +270,14 @@ export const useAxios = <TPayload, TResponse>(
               : response.data.message,
           );
         }
-        return response.data.data as CustomResponse | null;
+        // some backends wrap result in {status,message,data:...},
+        // others (like topic dropdowns) simply return the payload directly.
+        const body = response.data as any;
+        if (body && body.data !== undefined) {
+          return body.data as CustomResponse;
+        }
+        // fallback to returning entire body
+        return body as CustomResponse;
         // return null;
       } catch (error) {
         console.error("Error during API call:", error);

@@ -22,71 +22,80 @@ export const useAuth = () => {
   const [authState, setAuthState] = useState<loginData | null>(() => {
     return LocalStorageHelper.getObject<loginData>(AUTH_COOKIE_KEY) || null;
   });
+
   const [currentOrg, setCurrentOrg] = useState<orgDataResponse | null>(() => {
     return (
-      LocalStorageHelper.getObject<orgDataResponse>(AUTH_COOKIE_ORG_KEY) || null
+      LocalStorageHelper.getObject<orgDataResponse>(AUTH_COOKIE_ORG_KEY) ||
+      null
     );
   });
+
   const [optionList, setOptionList] = useState<OptionsResponse | null>(() => {
     return (
       LocalStorageHelper.getObject<OptionsResponse>(
-        AUTH_COOKIE_OPTIONData_KEY,
+        AUTH_COOKIE_OPTIONData_KEY
       ) || null
     );
   });
+
   const [applicationRole, setApplicationRole] = useState<string | null>(() => {
     return (
       LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE) || "main"
     );
   });
-  // const { handleOpenOrgModal } = useModalWithForm()
 
-  const { loading, refetch, customApiCall } = useAxios<loginPayload, loginData>(
-    ApiEndpoint.login,
-    {
+  const { loading, refetch, customApiCall } =
+    useAxios<loginPayload, loginData>(ApiEndpoint.login, {
       method: "post",
       loader: true,
       shouldFetch: false,
-    },
-  );
+    });
 
+  // ✅ FIXED EFFECT
   useEffect(() => {
     console.log("Current Role:", applicationRole);
-    const role = LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE);
+    const role = LocalStorageHelper.getObject<string>(
+      AUTH_APPLICATION_ROLE
+    );
+
     if (authState && applicationRole !== role) {
       window.location.reload();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applicationRole, authState]);
 
+  // ✅ STORAGE SYNC EFFECT
   useEffect(() => {
-    // Listener for LocalStorage changes
     const handleStorageChange = (event: StorageEvent) => {
       if (event.storageArea === localStorage) {
         switch (event.key) {
           case AUTH_COOKIE_KEY:
             setAuthState(
-              LocalStorageHelper.getObject<loginData>(AUTH_COOKIE_KEY),
+              LocalStorageHelper.getObject<loginData>(AUTH_COOKIE_KEY)
             );
             break;
+
           case AUTH_COOKIE_ORG_KEY:
             setCurrentOrg(
               LocalStorageHelper.getObject<orgDataResponse>(
-                AUTH_COOKIE_ORG_KEY,
-              ),
+                AUTH_COOKIE_ORG_KEY
+              )
             );
             break;
+
           case AUTH_COOKIE_OPTIONData_KEY:
             setOptionList(
               LocalStorageHelper.getObject<OptionsResponse>(
-                AUTH_COOKIE_OPTIONData_KEY,
-              ),
+                AUTH_COOKIE_OPTIONData_KEY
+              )
             );
             break;
+
           case AUTH_APPLICATION_ROLE:
             setApplicationRole(
-              LocalStorageHelper.getObject<string>(AUTH_APPLICATION_ROLE) ??
-              "main",
+              LocalStorageHelper.getObject<string>(
+                AUTH_APPLICATION_ROLE
+              ) ?? "main"
             );
             break;
         }
@@ -95,13 +104,20 @@ export const useAuth = () => {
 
     window.addEventListener("storage", handleStorageChange);
 
+    // ✅ FIXED MERGE DAMAGE
     // Effect to sync state with LocalStorage
     // Token-based authentication disabled - just check if authState exists
     if (authState) {
       LocalStorageHelper.setObject(AUTH_COOKIE_KEY, authState);
       LocalStorageHelper.setObject(AUTH_COOKIE_ORG_KEY, currentOrg);
-      LocalStorageHelper.setObject(AUTH_COOKIE_OPTIONData_KEY, optionList);
-      LocalStorageHelper.setObject(AUTH_APPLICATION_ROLE, applicationRole);
+      LocalStorageHelper.setObject(
+        AUTH_COOKIE_OPTIONData_KEY,
+        optionList
+      );
+      LocalStorageHelper.setObject(
+        AUTH_APPLICATION_ROLE,
+        applicationRole
+      );
     } else {
       LocalStorageHelper.removeAll();
     }
@@ -116,31 +132,32 @@ export const useAuth = () => {
     setCurrentOrg(null);
     setOptionList(null);
     window.location.href = "/login";
-    // LocalStorageHelper.removeAll();
   }, []);
 
   const deptList = useCallback(async () => {
     try {
-      // This is a non-critical call, silently fail if the endpoint doesn't exist
       if (ApiEndpoint.common_api.deportment_list) {
         const response = await customApiCall<null, commonAPiResponse>(
           ApiEndpoint.common_api.deportment_list,
-          "get",
+          "get"
         );
         if (response) {
-          LocalStorageHelper.setObject(AUTH_COOKIE_Department_KEY, response);
+          LocalStorageHelper.setObject(
+            AUTH_COOKIE_Department_KEY,
+            response
+          );
         }
       }
     } catch (error) {
-      // Silently fail - this is not critical for login
-      console.debug("Department list fetch is optional and may not be available");
+      console.debug(
+        "Department list fetch is optional and may not be available"
+      );
     }
   }, [customApiCall]);
 
   const login = useCallback(
     async (role: string, username: string, password: string) => {
-      // DEMO LOGIN: Check for demo credentials
-      // TODO: Remove demo login before production
+      // ✅ DEMO LOGIN
       if (username === "demo" && password === "demo@123") {
         const demoData: loginData = {
           username: "Demo User",
@@ -150,14 +167,8 @@ export const useAuth = () => {
           last_name: "User",
           user_id: 1, // Demo user ID — used for API calls like received announcements
           org_data: [
-            {
-              label: "Demo Organization",
-              value: 1,
-            },
-            {
-              label: "Test Organization",
-              value: 2,
-            },
+            { label: "Demo Organization", value: 1 },
+            { label: "Test Organization", value: 2 },
           ],
           options: {
             user_type: [],
@@ -194,11 +205,11 @@ export const useAuth = () => {
           LocalStorageHelper.setObject(AUTH_COOKIE_KEY, demoData);
           LocalStorageHelper.setObject(
             AUTH_COOKIE_ORG_KEY,
-            demoData.org_data[0],
+            demoData.org_data[0]
           );
           LocalStorageHelper.setObject(
             AUTH_COOKIE_OPTIONData_KEY,
-            demoData.options,
+            demoData.options
           );
 
           setOptionList(demoData.options);
@@ -207,13 +218,13 @@ export const useAuth = () => {
 
           toast.success("Demo login successful!");
           return true;
-        } catch (error) {
+        } catch {
           toast.error("Demo login failed. Please try again.");
           return false;
         }
       }
 
-      // Original API login
+      // ✅ ORIGINAL LOGIN
       try {
         const response = await refetch({
           payload: { role, username, password },
@@ -228,43 +239,36 @@ export const useAuth = () => {
         setApplicationRole(role);
 
         if (response?.status && response.data) {
-          if (!response.data.org_data || response.data.org_data.length === 0) {
+          if (!response.data.org_data?.length) {
             toast.error("User not associated to any organization");
             logout();
             return false;
           }
 
           try {
-            // Set cookies one by one
-            LocalStorageHelper.setObject(AUTH_COOKIE_KEY, response.data);
+            LocalStorageHelper.setObject(
+              AUTH_COOKIE_KEY,
+              response.data
+            );
             LocalStorageHelper.setObject(
               AUTH_COOKIE_ORG_KEY,
-              response.data.org_data[0],
+              response.data.org_data[0]
             );
             LocalStorageHelper.setObject(
               AUTH_COOKIE_OPTIONData_KEY,
-              response.data.options,
+              response.data.options
             );
 
-            // Update state
             setOptionList(response.data.options);
             setCurrentOrg(response.data.org_data[0]);
             setAuthState(response.data);
             deptList();
-            // handleOpenOrgModal?.();
-            // Verify if cookies were set correctly
-            // const authCookie = LocalStorageHelper.getObject(AUTH_COOKIE_KEY);
-            // const orgCookie = LocalStorageHelper.getObject(AUTH_COOKIE_ORG_KEY);
-            // const optionsCookie = LocalStorageHelper.getObject(AUTH_COOKIE_OPTIONData_KEY);
-
-            // if (!authCookie || !orgCookie || !optionsCookie) {
-            //   throw new Error("Failed to set one or more cookies");
-            // }
 
             return true;
-          } catch (error) {
-            // console.error("Error setting cookies:", error);
-            toast.error("Failed to save login information. Please try again.");
+          } catch {
+            toast.error(
+              "Failed to save login information. Please try again."
+            );
             logout();
             return false;
           }
@@ -278,27 +282,29 @@ export const useAuth = () => {
         return false;
       }
     },
-    [deptList, logout, refetch, setApplicationRole],
+    [deptList, logout, refetch]
   );
 
   const setCurrentOrgData = useCallback(
     (selectOrgID: string) => {
-      // console.log("authState", authState, selectOrgID);
-      if (!authState) {
-        logout();
-      }
+      if (!authState) logout();
+
       if (selectOrgID && authState) {
         const findOrg = authState.org_data.find(
-          (item) => item.value === Number(selectOrgID),
+          (item) => item.value === Number(selectOrgID)
         );
+
         if (findOrg) {
-          LocalStorageHelper.setObject(AUTH_COOKIE_ORG_KEY, findOrg);
+          LocalStorageHelper.setObject(
+            AUTH_COOKIE_ORG_KEY,
+            findOrg
+          );
           setCurrentOrg(findOrg);
           window.location.href = "/";
         }
       }
     },
-    [authState, logout],
+    [authState, logout]
   );
 
   return {

@@ -15,29 +15,60 @@ type Instructor = {
   label: string;
 };
 
+interface TopicRow {
+  id: number;
+  mapping_id?: number;
+  topic_id: number;
+  crs_id?: number;
+  course_id?: number;
+  topic_title: string;
+  topic_code: string;
+  topic_hrs: string;
+  num_of_sessions: number;
+  section_id?: number;
+  instructor_id?: number;
+  instructor_name?: string;
+  lesson_schedule?: string;
+  conduction_date?: string;
+  actual_delivery_date?: string;
+  marks_expt?: number;
+  is_imported?: boolean;
+}
+
 interface EditTopicPageProps {
   topic: {
     topic_id: number;
     topic_title: string;
     topic_code: string;
     mapping_id?: number;
+    instructor_id?: number;
     course_id?: number;
     section_id?: number;
+    actual_delivery_date?: string;
   };
   academic_batch_id: number;
   semester_id: number;
+  filters?: {
+    course?: number;
+    semester?: number;
+    section?: number;
+    academic_batch_id?: number;
+  };
   close: () => void;
   refresh: () => void;
+  updateTopicInTable?: (topicId: number, updates: Partial<TopicRow>) => void;
+  addTopicToTable?: (newTopic: TopicRow) => void;
+  tableData?: TopicRow[];
 }
 
-export default function EditTopicPage({ topic, academic_batch_id, semester_id, close, refresh }: EditTopicPageProps) {
+export default function EditTopicPage({ topic, academic_batch_id, semester_id, filters, close, refresh, updateTopicInTable, addTopicToTable, tableData }: EditTopicPageProps) {
   const topicService = useTopicService();
 
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [instructors, setInstructors] = useState<Instructor[]>([]);
-  const [selectedInstructor, setSelectedInstructor] = useState<number>(0);
   const [showExtraClass, setShowExtraClass] = useState(false);
   const [showAddNewTopic, setShowAddNewTopic] = useState(false);
+  const [showEditTopic, setShowEditTopic] = useState(false);
   const [extraClassData, setExtraClassData] = useState({
     date: "",
     startTime: "",
@@ -50,6 +81,12 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     topic_content: "",
     topic_hrs: "",
     num_of_sessions: 1,
+    instructor_id: 0,
+    delivery_date: ""
+  });
+  const [editTopicData, setEditTopicData] = useState({
+    topic_title: "",
+    delivery_date: "",
     instructor_id: 0
   });
   const [loading, setLoading] = useState(false);
@@ -58,25 +95,22 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     loadSchedules();
     loadInstructors();
     const instId = (topic as any).instructor_id;
-    if (instId) setSelectedInstructor(Number(instId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setEditTopicData({
+      topic_title: topic.topic_title || "",
+      delivery_date: (topic.actual_delivery_date || "").split("T")[0] || "",
+      instructor_id: instId || 0
+    });
   }, [topic.topic_id, topic.mapping_id]);
 
-  // -------------------------
-  // Load Schedules
-  // -------------------------
   const loadSchedules = async () => {
     try {
       const mapId = topic.mapping_id ?? (topic as any).inst_map_id;
       if (!mapId) {
-        console.warn("No mapping_id available for loading schedules");
         setSchedules([]);
         return;
       }
-      console.log("DEBUG: Loading schedules for mapping_id:", mapId);
       const res: any = await topicService.getTopicSchedules({ mapping_id: mapId });
-      console.log("DEBUG: Schedules response:", res);
-      const data = Array.isArray(res) ? res : (res?.data || []);
+      const data = Array.isArray(res) ? res : [];
       setSchedules(data);
     } catch (error) {
       console.error("Error loading schedules", error);
@@ -84,24 +118,16 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     }
   };
 
-  // -------------------------
-  // Load Instructors
-  // -------------------------
   const loadInstructors = async () => {
     try {
-      const crsId = topic.course_id ?? (topic as any).crs_id;
-      if (!crsId) return;
-      const res: any = await topicService.getInstructorList({ course_id: Number(crsId) });
-      const data = Array.isArray(res) ? res : [];
+      const res: any = await topicService.getInstructorList();
+      const data = Array.isArray(res) ? res : (res?.data || []);
       setInstructors(data);
     } catch (error) {
       console.error("Error loading instructors", error);
     }
   };
 
-  // -------------------------
-  // Update Schedule
-  // -------------------------
   const updateSchedule = async (schedule_id: number, field: "conduction_date" | "actual_delivery_date", value: string) => {
     try {
       await topicService.updateSchedule(schedule_id, { [field]: value || undefined });
@@ -111,9 +137,6 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     }
   };
 
-  // -------------------------
-  // Add New Schedule
-  // -------------------------
   const addSchedule = async () => {
     const mapId = topic.mapping_id ?? (topic as any).inst_map_id;
     if (!mapId) return;
@@ -129,72 +152,183 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     }
   };
 
-  // -------------------------
-  // Add Extra Class
-  // -------------------------
   const addExtraClass = async () => {
     const mapId = topic.mapping_id ?? (topic as any).inst_map_id;
-    if (!mapId || !extraClassData.date) return;
+    
+    if (!extraClassData.date || extraClassData.date.trim() === '') {
+      alert('Please select a date');
+      return;
+    }
+    
     try {
-      await topicService.addExtraClass({
-        mapping_id: mapId,
-        class_date: extraClassData.date,
-        start_time: extraClassData.startTime || undefined,
-        end_time: extraClassData.endTime || undefined,
-        notes: extraClassData.notes
-      });
-      // Show success popup message
-      alert("Extra class scheduled successfully!");
-      setShowExtraClass(false);
-      setExtraClassData({ date: "", startTime: "", endTime: "", notes: "" });
-      loadSchedules();
+      if (mapId) {
+        // If mapping exists, add extra class
+        await topicService.addExtraClass({
+          mapping_id: mapId,
+          class_date: extraClassData.date,
+          start_time: extraClassData.startTime || undefined,
+          end_time: extraClassData.endTime || undefined,
+          notes: extraClassData.notes
+        });
+        setShowExtraClass(false);
+        setExtraClassData({ date: "", startTime: "", endTime: "", notes: "" });
+        loadSchedules();
+        alert("Extra class scheduled successfully!");
+      } else {
+        // If no mapping exists, import topic first then add extra class
+        const courseId = topic.course_id || filters?.course;
+        const semesterId = filters?.semester || semester_id;
+        const sectionId = topic.section_id || filters?.section;
+        const batchId = filters?.academic_batch_id || academic_batch_id;
+        
+        if (!courseId || !semesterId || !sectionId || !batchId) {
+          alert("Unable to import topic. Please ensure course, semester, and section are selected.");
+          return;
+        }
+        
+        // Import the topic
+        const response: any = await topicService.importCudosTopics({
+          course_id: courseId,
+          semester_id: semesterId,
+          section_id: sectionId,
+          topic_ids: [topic.topic_id],
+          instructor_id: editTopicData.instructor_id || 1,
+          academic_batch_id: batchId
+        });
+        
+        // Get the new mapping_id
+        const newMappingId = response?.data?.[0]?.mapping_id || response?.mapping_id;
+        
+        if (newMappingId) {
+          // Now add extra class
+          await topicService.addExtraClass({
+            mapping_id: newMappingId,
+            class_date: extraClassData.date,
+            start_time: extraClassData.startTime || undefined,
+            end_time: extraClassData.endTime || undefined,
+            notes: extraClassData.notes
+          });
+          
+          // Update table with new mapping
+          if (updateTopicInTable) {
+            updateTopicInTable(topic.topic_id, {
+              mapping_id: newMappingId,
+              is_imported: true
+            });
+          }
+        }
+        
+        setShowExtraClass(false);
+        setExtraClassData({ date: "", startTime: "", endTime: "", notes: "" });
+        loadSchedules();
+        alert("Extra class scheduled successfully!");
+      }
     } catch (error) {
       console.error("Error adding extra class", error);
       alert("Error scheduling extra class");
     }
   };
 
-  // -------------------------
-  // Assign Instructor
-  // -------------------------
-  const assignInstructor = async () => {
-    const mapId = topic.mapping_id ?? (topic as any).inst_map_id;
-    console.log("DEBUG: Assigning instructor - mapping_id:", mapId, "selectedInstructor:", selectedInstructor);
-    console.log("DEBUG: Full topic object:", topic);
+  const saveEditedTopic = async () => {
+    const mapId = topic.mapping_id || (topic as any).inst_map_id;
     
-    if (!mapId) {
-      alert("Error: No mapping found for this topic. Please import the topic first.");
-      return;
-    }
-    
-    if (!selectedInstructor) {
-      alert("Please select an instructor");
+    if (!editTopicData.topic_title.trim()) {
+      alert("Please enter topic title");
       return;
     }
     
     try {
-      const result = await topicService.updateMapping(mapId, { instructor_id: selectedInstructor });
-      console.log("DEBUG: Update mapping result:", result);
-      alert("Instructor assigned successfully");
-      refresh();
+      setLoading(true);
+      
+      // Update topic details in backend
+      await topicService.updateTopic(topic.topic_id, {
+        topic_title: editTopicData.topic_title,
+        topic_code: topic.topic_code,
+        course_id: topic.course_id || filters?.course,
+        semester_id: filters?.semester || semester_id,
+        academic_batch_id: filters?.academic_batch_id || academic_batch_id
+      });
+      
+      // Update mapping with instructor if mapping exists or create mapping
+      let finalMappingId = mapId;
+      
+      if (!mapId && editTopicData.instructor_id) {
+        // Need to import first
+        const courseId = topic.course_id || filters?.course;
+        const semesterId = filters?.semester || semester_id;
+        const sectionId = topic.section_id || filters?.section;
+        const batchId = filters?.academic_batch_id || academic_batch_id;
+        
+        const response: any = await topicService.importCudosTopics({
+          course_id: courseId || 1,
+          semester_id: semesterId || 1,
+          section_id: sectionId || 1,
+          topic_ids: [topic.topic_id],
+          instructor_id: editTopicData.instructor_id,
+          academic_batch_id: batchId || 1
+        });
+        
+        finalMappingId = response?.data?.[0]?.mapping_id || response?.mapping_id;
+      } else if (mapId && editTopicData.instructor_id) {
+        // Update existing mapping
+        await topicService.updateMapping(mapId, { instructor_id: editTopicData.instructor_id });
+      }
+      
+      // Update delivery date if schedules exist
+      if (editTopicData.delivery_date) {
+        if (schedules.length > 0) {
+          await topicService.updateSchedule(schedules[0].schedule_id, {
+            actual_delivery_date: editTopicData.delivery_date
+          });
+        } else if (finalMappingId) {
+          // Create a schedule with delivery date
+          await topicService.addSchedule({
+            mapping_id: finalMappingId,
+            session_number: 1,
+            conduction_date: editTopicData.delivery_date
+          });
+        }
+      }
+      
+      // Get instructor name
+      const instructor = instructors.find(i => i.value === editTopicData.instructor_id);
+      const instructorName = instructor ? instructor.label : "Not Assigned";
+      
+      // Update table directly without refresh to keep data
+      if (updateTopicInTable) {
+        updateTopicInTable(topic.topic_id, {
+          topic_title: editTopicData.topic_title,
+          instructor_id: editTopicData.instructor_id || undefined,
+          instructor_name: instructorName,
+          actual_delivery_date: editTopicData.delivery_date || undefined,
+          mapping_id: finalMappingId
+        });
+      }
+      
+      alert("Topic updated successfully!");
+      setShowEditTopic(false);
+      loadSchedules();
+      
     } catch (error: any) {
-      console.error("Error assigning instructor:", error);
-      const errorMessage = error?.response?.data?.detail || error?.message || "Unknown error";
-      alert(`Error assigning instructor: ${errorMessage}`);
+      console.error("Error updating topic", error);
+      alert(error?.message || "Error updating topic");
+    } finally {
+      setLoading(false);
     }
   };
 
-  // -------------------------
-  // Add New Topic
-  // -------------------------
   const addNewTopic = async () => {
     if (!newTopicData.topic_title || !newTopicData.topic_code || !newTopicData.instructor_id) {
       alert("Please fill all required fields");
       return;
     }
+    
+    const instructor = instructors.find(i => i.value === newTopicData.instructor_id);
+    const instructorName = instructor ? instructor.label : "Assigned";
+    
     try {
       setLoading(true);
-      await topicService.addNewTopic({
+      const response: any = await topicService.addNewTopic({
         academic_batch_id: academic_batch_id,
         semester_id: semester_id,
         course_id: topic.course_id || 1,
@@ -206,6 +340,30 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
         num_of_sessions: newTopicData.num_of_sessions,
         instructor_id: newTopicData.instructor_id
       });
+      
+      alert("Topic added successfully!");
+      
+      const mappingId = response?.mapping_id || response?.data?.mapping_id || Date.now();
+      
+      // Add to table directly without refresh
+      if (addTopicToTable) {
+        addTopicToTable({
+          id: Date.now(),
+          topic_id: response?.topic_id || Date.now(),
+          topic_title: newTopicData.topic_title,
+          topic_code: newTopicData.topic_code,
+          topic_hrs: newTopicData.topic_hrs,
+          num_of_sessions: newTopicData.num_of_sessions,
+          course_id: topic.course_id || 1,
+          section_id: topic.section_id || 1,
+          instructor_id: newTopicData.instructor_id,
+          instructor_name: instructorName,
+          actual_delivery_date: newTopicData.delivery_date || undefined,
+          mapping_id: mappingId,
+          is_imported: true
+        });
+      }
+      
       setShowAddNewTopic(false);
       setNewTopicData({
         topic_title: "",
@@ -213,22 +371,20 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
         topic_content: "",
         topic_hrs: "",
         num_of_sessions: 1,
-        instructor_id: 0
+        instructor_id: 0,
+        delivery_date: ""
       });
-      refresh();
-    } catch (error) {
+      
+      close();
+    } catch (error: any) {
       console.error("Error adding new topic", error);
-      alert("Error adding new topic");
+      alert(error?.message || "Error adding new topic");
     } finally {
       setLoading(false);
     }
   };
 
-  // -------------------------
-  // Save Changes
-  // -------------------------
   const saveChanges = () => {
-    refresh();
     close();
   };
 
@@ -241,39 +397,21 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
             <button type="button" className="btn-close" onClick={close}></button>
           </div>
           <div className="modal-body">
-            {/* Topic Info */}
             <div className="alert alert-info mb-4">
-              <h6 className="mb-1">{topic.topic_title}</h6>
-              <small className="text-muted">Code: {topic.topic_code}</small>
-            </div>
-
-            {/* Instructor Assignment */}
-            <div className="mb-4 p-3 border rounded">
-              <h6 className="mb-3">Assign Instructor</h6>
-              <div className="d-flex gap-2">
-                <select
-                  className="form-select"
-                  value={selectedInstructor}
-                  onChange={(e) => setSelectedInstructor(Number(e.target.value))}
+              <div className="d-flex justify-content-between align-items-center">
+                <div>
+                  <h6 className="mb-1">{topic.topic_title}</h6>
+                  <small className="text-muted">Code: {topic.topic_code}</small>
+                </div>
+                <button 
+                  className="btn btn-sm btn-warning" 
+                  onClick={() => setShowEditTopic(true)}
                 >
-                  <option value={0}>Select Instructor</option>
-                  {instructors.map((inst) => (
-                    <option key={inst.value} value={inst.value}>
-                      {inst.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  className="btn btn-primary"
-                  onClick={assignInstructor}
-                  disabled={!selectedInstructor}
-                >
-                  Assign
+                  Edit Topic Details
                 </button>
               </div>
             </div>
 
-            {/* Schedule Management */}
             <div className="mb-3">
               <div className="d-flex gap-2 mb-3">
                 <button className="btn btn-primary me-2" onClick={() => setShowAddNewTopic(true)}>
@@ -347,7 +485,77 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
         </div>
       </div>
 
-      {/* Add New Topic Modal */}
+      {showEditTopic && (
+        <div className="modal show d-block" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">Edit Topic Details</h5>
+                <button type="button" className="btn-close" onClick={() => setShowEditTopic(false)}></button>
+              </div>
+              <div className="modal-body">
+                <div className="mb-3">
+                  <label className="form-label">Topic Title *</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={editTopicData.topic_title}
+                    onChange={(e) => setEditTopicData({ ...editTopicData, topic_title: e.target.value })}
+                    placeholder="Enter topic title"
+                  />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Topic Code</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={topic.topic_code}
+                    disabled
+                  />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Instructor</label>
+                  <select
+                    className="form-select"
+                    value={editTopicData.instructor_id}
+                    onChange={(e) => setEditTopicData({ ...editTopicData, instructor_id: Number(e.target.value) })}
+                  >
+                    <option value={0}>Select Instructor</option>
+                    {instructors.map((inst) => (
+                      <option key={inst.value} value={inst.value}>
+                        {inst.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="mb-3">
+                  <label className="form-label">Delivery Date</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    value={editTopicData.delivery_date}
+                    onChange={(e) => setEditTopicData({ ...editTopicData, delivery_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowEditTopic(false)}>
+                  Cancel
+                </button>
+                <button 
+                  type="button" 
+                  className="btn btn-primary" 
+                  onClick={saveEditedTopic}
+                  disabled={loading || !editTopicData.topic_title.trim()}
+                >
+                  {loading ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showAddNewTopic && (
         <div className="modal show d-block" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
@@ -422,6 +630,16 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
                     ))}
                   </select>
                 </div>
+                <div className="mb-3">
+                  <label className="form-label">Delivery Date</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    value={newTopicData.delivery_date}
+                    onChange={(e) => setNewTopicData({ ...newTopicData, delivery_date: e.target.value })}
+                    placeholder="Select delivery date"
+                  />
+                </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowAddNewTopic(false)}>
@@ -441,7 +659,6 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
         </div>
       )}
 
-      {/* Extra Class Modal - matches image 6: Class Date, Start Time, End Time, Close, Save */}
       {showExtraClass && (
         <div className="modal show d-block" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
@@ -452,7 +669,7 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
               </div>
               <div className="modal-body">
                 <div className="mb-3">
-                  <label className="form-label">Class Date</label>
+                  <label className="form-label">Class Date *</label>
                   <input
                     type="date"
                     className="form-control"
@@ -512,3 +729,4 @@ export default function EditTopicPage({ topic, academic_batch_id, semester_id, c
     </div>
   );
 }
+

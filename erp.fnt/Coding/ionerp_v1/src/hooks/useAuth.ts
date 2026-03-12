@@ -105,6 +105,8 @@ export const useAuth = () => {
     window.addEventListener("storage", handleStorageChange);
 
     // ✅ FIXED MERGE DAMAGE
+    // Effect to sync state with LocalStorage
+    // Token-based authentication disabled - just check if authState exists
     if (authState) {
       LocalStorageHelper.setObject(AUTH_COOKIE_KEY, authState);
       LocalStorageHelper.setObject(AUTH_COOKIE_ORG_KEY, currentOrg);
@@ -163,6 +165,7 @@ export const useAuth = () => {
           token_type: "Bearer",
           first_name: "Demo",
           last_name: "User",
+          user_id: 1, // Demo user ID — used for API calls like received announcements
           org_data: [
             { label: "Demo Organization", value: 1 },
             { label: "Test Organization", value: 2 },

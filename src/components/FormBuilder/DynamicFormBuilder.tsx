@@ -186,7 +186,7 @@ const DynamicFormBuilder = ({
         }
       });
     });
-  }, [JSON.stringify(dependencyMap), fields]); // Removed optionsLoaded from dependencies
+  }, [JSON.stringify(dependencyMap), fields, setValue]); // Added setValue to dependencies
 
   React.useEffect(() => {
     fields.forEach((group) => {
@@ -228,10 +228,9 @@ const DynamicFormBuilder = ({
 
   React.useEffect(() => {
     if (onValidDataChange) {
-      onValidDataChange(JSON.stringify(watchedFields), null);
+      onValidDataChange(JSON.stringify(watchedFields), setValue);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedFields]);
+  }, [watchedFields, setValue, onValidDataChange]); // Added missing dependencies
 
   const renderField = (field: Field & { ref?: RefCallBack }) => {
     const error = errors[field.name] as FieldError | undefined;

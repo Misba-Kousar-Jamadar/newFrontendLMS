@@ -54,7 +54,7 @@ const deduplicateData = (data: any[]) => {
 export const scheduleClassApi = {
   saveSchedule: async (data: any) => {
     try {
-      const response = await axiosInstance.post("/api/v1/schedule-class/save", data);
+      const response = await axiosInstance.post("/api/v1/comman_function/schedule-class", data);
       toast.success("Class scheduled successfully!");
       return { success: true, data: response.data };
     } catch (error: any) {

@@ -34,6 +34,27 @@ export const timetableApi = {
     }
   },
 
+  // Note: Backend doesn't provide update endpoint for timetable entries
+  // Update functionality should be implemented as delete + create
+  updateEntry: async (id: number, data: any) => {
+    try {
+      // First delete the existing entry
+      await axiosInstance.delete(`/api/v1/timetable/${id}`);
+      
+      // Then create new entry (backend doesn't have PUT endpoint)
+      const response = await axiosInstance.post("/api/v1/comman_function/timetable", data);
+      toast.success("Timetable entry updated successfully!");
+      return response.data;
+    } catch (error: any) {
+      console.error("Backend API error:", error);
+      
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to update timetable entry";
+      toast.error(errorMessage);
+      
+      return { success: false, message: errorMessage };
+    }
+  },
+
   // Delete timetable entry - Delete specific timetable entry
   deleteEntry: async (id: number) => {
     try {
@@ -71,7 +92,7 @@ export const timetableApi = {
   // Get all timetable entries
   getAll: async () => {
     try {
-      const response = await axiosInstance.get("/api/v1/timetable/list");
+      const response = await axiosInstance.get("/api/v1/comman_function/timetable");
       return response.data;
     } catch (error: any) {
       console.error("Backend API error:", error);

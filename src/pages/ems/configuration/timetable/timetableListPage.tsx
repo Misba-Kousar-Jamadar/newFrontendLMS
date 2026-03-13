@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import api from "../../../../utils/api";
+import { timetableApi } from "../../../../api/timetableApi";
 
 const TimetableListPage: React.FC = () => {
   const departments = [
@@ -25,19 +25,15 @@ const TimetableListPage: React.FC = () => {
     try {
       setLoading(true);
 
-      const response = await api.get(
-        "http://127.0.0.1:8000/api/v1/timetable/timetables",
-        {
-          params: {
-            term: selectedSemester || "1",
-            section: selectedSection || "A",
-          },
-        },
+      const response = await timetableApi.getTimetables(
+        selectedSemester || "1",
+        selectedSection || "A"
       );
 
-      setTimetableData(response.data as any[]);
+      setTimetableData(response.data || []);
     } catch (error) {
       console.error("Error fetching timetable:", error);
+      setError("Failed to load timetable data");
     } finally {
       setLoading(false);
     }
@@ -55,9 +51,13 @@ const TimetableListPage: React.FC = () => {
       const academic_batch_id = 1;
       const semester_id = selectedSemester || 1;
 
-      const url = `http://127.0.0.1:8000/api/v1/comman_function/timetable/export-pdf?academic_batch_id=${academic_batch_id}&semester_id=${semester_id}`;
+      const url = `${process.env.REACT_APP_API_URL}/api/v1/comman_function/timetable/export-pdf?academic_batch_id=${academic_batch_id}&semester_id=${semester_id}`;
 
       const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
 
       const blob = await response.blob();
 
@@ -72,6 +72,7 @@ const TimetableListPage: React.FC = () => {
       link.remove();
     } catch (error) {
       console.error("Export failed", error);
+      setError("Failed to export timetable PDF");
     }
   };
 
@@ -319,13 +320,21 @@ const TimetableListPage: React.FC = () => {
               </button>
               <button
                 style={saveBtn}
-                onClick={() => {
-                  const updated = timetableData.map((item) =>
-                    item.id === editingRow.id ? editingRow : item,
-                  );
-
-                  setTimetableData(updated);
-                  setShowEditPopup(false);
+                onClick={async () => {
+                  try {
+                    // Update via API
+                    await timetableApi.updateEntry(editingRow.id, editingRow);
+                    
+                    // Update local state
+                    const updated = timetableData.map((item) =>
+                      item.id === editingRow.id ? editingRow : item,
+                    );
+                    setTimetableData(updated);
+                    setShowEditPopup(false);
+                  } catch (error) {
+                    console.error("Update failed:", error);
+                    setError("Failed to update timetable entry");
+                  }
                 }}
               >
                 Save

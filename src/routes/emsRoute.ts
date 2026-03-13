@@ -262,7 +262,7 @@ export const EMSROUTE = [
         name: "Class Management",
         href: "class-management",
         roles: [],
-        element: ClassManagementPage,
+        element: ScheduleClassManagement,
       },
       {
         name: "Attendance Management",

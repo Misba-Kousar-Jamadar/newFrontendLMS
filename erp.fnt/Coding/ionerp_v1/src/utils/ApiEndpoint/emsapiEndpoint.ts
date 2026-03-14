@@ -97,6 +97,23 @@ export const ApiEndpoint = {
     updateMapping: "/api/v1/topic/update_mapping",
     addNewTopic: "/api/v1/topic/add_new_topic",
   },
-  
-  
+
+  material: {
+    createMaterial: "/api/v1/material/create_material",
+    materialList: "/api/v1/material/material_list",
+    studentList: "/api/v1/material/student_list",
+    shareMaterial: "/api/v1/material/share_material",
+    downloadMaterial: "/api/v1/material/download_material",
+    updateMaterial: "/api/v1/material/update_material",
+    materialMappingList: "/api/v1/material/material_mapping_list",
+  },
+
+  timetable: {
+    scheduledClasses: "/api/v1/timetable/scheduled-classes",
+    scheduledClass: (id: number) => `/api/v1/timetable/scheduled-classes/${id}`,
+    deleteTimetable: (id: number) => `/api/v1/timetable/${id}`,
+    resetDates: (id: number) => `/api/v1/timetable/${id}/reset-dates`,
+    copyDay: "/api/v1/timetable/copy-day",
+  },
+
 } as const;

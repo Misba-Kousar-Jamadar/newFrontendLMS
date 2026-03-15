@@ -278,24 +278,6 @@ const TimetableCalendarPage: React.FC = () => {
                 {/* ── Action Toolbar ── */}
                 <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-50 p-2 rounded-lg border border-gray-100">
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-2 ml-1">Management Actions</span>
-                    <button
-                        onClick={() => { setActionMsg(null); setIsCopyModalOpen(true); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-blue-600 border border-blue-100 rounded-md text-xs font-medium hover:bg-blue-50 transition-all shadow-sm"
-                    >
-                        <Copy className="w-3.5 h-3.5" />Copy Class Day
-                    </button>
-                    <button
-                        onClick={() => { setActionMsg(null); setIsResetModalOpen(true); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-orange-600 border border-orange-100 rounded-md text-xs font-medium hover:bg-orange-50 transition-all shadow-sm"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" />Reset Timetable Dates
-                    </button>
-                    <button
-                        onClick={() => { setActionMsg(null); setIsDeleteModalOpen(true); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-red-600 border border-red-100 rounded-md text-xs font-medium hover:bg-red-50 transition-all shadow-sm"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />Delete Timetable
-                    </button>
                     {actionMsg && (
                         <span className={`text-xs ml-2 ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}>
                             {actionMsg}

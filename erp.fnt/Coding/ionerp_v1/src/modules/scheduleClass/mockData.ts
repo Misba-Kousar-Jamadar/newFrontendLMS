@@ -161,10 +161,13 @@ export const scheduledClasses = [
     sectionId: 201,
     topicId: 301,
     classDate: "2024-01-15",
+    course: "Data Structures",
+    section: "CSE-A",
+    topic: "Arrays",
+    location: "Room 101",
+    day: "Monday",
     startTime: "09:00",
-    endTime: "10:30",
-    status: "Scheduled",
-    location: "Room 101"
+    endTime: "10:00",
   },
   {
     id: 2,
@@ -173,10 +176,13 @@ export const scheduledClasses = [
     sectionId: 201,
     topicId: 401,
     classDate: "2024-01-15",
+    course: "Database Management Systems",
+    section: "CSE-A",
+    topic: "ER Diagrams",
+    location: "Online",
+    day: "Tuesday",
     startTime: "11:00",
-    endTime: "12:30",
-    status: "Scheduled",
-    location: "Online"
+    endTime: "12:00",
   },
   {
     id: 3,
@@ -185,10 +191,13 @@ export const scheduledClasses = [
     sectionId: 202,
     topicId: 302,
     classDate: "2024-01-16",
+    course: "Data Structures",
+    section: "CSE-B",
+    topic: "Linked List",
+    location: "Lab A",
+    day: "Tuesday",
     startTime: "14:00",
-    endTime: "16:00",
-    status: "Completed",
-    location: "Lab A"
+    endTime: "15:00",
   },
   {
     id: 4,
@@ -197,10 +206,13 @@ export const scheduledClasses = [
     sectionId: 201,
     topicId: 501,
     classDate: "2024-01-16",
+    course: "Operating Systems",
+    section: "CSE-A",
+    topic: "Process Management",
+    location: "Room 205",
+    day: "Wednesday",
     startTime: "09:00",
-    endTime: "10:30",
-    status: "Scheduled",
-    location: "Room 205"
+    endTime: "10:00",
   },
   {
     id: 5,
@@ -209,9 +221,12 @@ export const scheduledClasses = [
     sectionId: 202,
     topicId: 601,
     classDate: "2024-01-17",
+    course: "Computer Networks",
+    section: "CSE-B",
+    topic: "OSI Model",
+    location: "Seminar Hall",
+    day: "Thursday",
     startTime: "11:00",
-    endTime: "12:30",
-    status: "Scheduled",
-    location: "Seminar Hall"
+    endTime: "12:00",
   }
 ];

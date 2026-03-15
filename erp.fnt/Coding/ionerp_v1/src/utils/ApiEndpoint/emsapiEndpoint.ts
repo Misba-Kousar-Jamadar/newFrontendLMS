@@ -114,6 +114,9 @@ export const ApiEndpoint = {
     deleteTimetable: (id: number) => `/api/v1/timetable/${id}`,
     resetDates: (id: number) => `/api/v1/timetable/${id}/reset-dates`,
     copyDay: "/api/v1/timetable/copy-day",
+    syncRange: (id: number) => `/api/v1/timetable/${id}/sync-range`,
+    exportPdf: "/api/v1/comman_function/timetable/export-pdf",
+    getTimetables: "/api/v1/timetable/timetables",
   },
 
 } as const;

@@ -94,7 +94,7 @@ import { Outlet } from "react-router-dom";
 // import EligibilityListReport from "../pages/ems/reports/EligibilityListReport/EligibilityListReport";
 // import AnalysisReport from "../pages/ems/reports/AnalysisReport/AnalysisReport";
 import ChangePasswordPage from "../pages/changepassword";
-import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/importTopics/ManageTopicInstructor";
+import ManageTopicInstructor from "../pages/ems/manageTopicInstructor/ManageTopicInstructor";
 import ManageShareMaterialsPage from "../pages/ems/manageshare/ManageShareMaterialsPage";
 import TimetableCalendarPage from "../pages/ems/timetableCalendar/TimetableCalendarPage";
 import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
@@ -104,8 +104,8 @@ import TimetableListPage from "../pages/ems/configuration/timetable/timetableLis
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
-import ScheduleClassManagement from "../pages/ScheduleClassManagement/ScheduleClassManagement";
-import ClassManagementPage from "../pages/ClassManagement/ClassManagementPage";
+import CurriculumManagementPage from "../pages/CurriculumManagement/CurriculumManagementPage";
+import AttendanceManagementPage from "../pages/AttendanceManagement/AttendanceManagementPage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -262,16 +262,16 @@ export const EMSROUTE = [
         element: ManageAssignmentPage,
       },
       {
-        name: "Scheduled Classes",
-        href: "scheduled-classes",
+        name: "Curriculum Management",
+        href: "curriculum-management",
         roles: [],
-        element: ScheduleClassManagement,
+        element: CurriculumManagementPage,
       },
       {
-        name: "Class Management",
-        href: "class-management",
+        name: "Attendance Management",
+        href: "attendance-management",
         roles: [],
-        element: ClassManagementPage,
+        element: AttendanceManagementPage,
       },
     ],
   },

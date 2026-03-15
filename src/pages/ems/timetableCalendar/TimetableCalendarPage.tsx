@@ -18,6 +18,7 @@ interface LessonSlot {
 
 interface CalendarCell {
     day: string;
+    
     period: number;
     slot: LessonSlot | null;
 }
@@ -123,10 +124,10 @@ const TimetableCalendarPage: React.FC = () => {
     };
 
     const fetchTimetables = async () => {
-        const res = await timetableApi.getTimetables(String(filters.semester), filters.section);
+        const res = await timetableApi.getTimetables(filters.semester, filters.section);
         if (res.success && Array.isArray(res.data)) {
             setTimetables(res.data);
-            if (res.data.length > 0) {
+            if (res.data && res.data.length > 0) {
                 setSelectedTimetableId(res.data[0].sem_time_table_id);
             }
         }
@@ -148,14 +149,21 @@ const TimetableCalendarPage: React.FC = () => {
         try {
             setIsActionLoading(true);
             const res = await timetableApi.copyDay({
-                source_date: copyFromDate,
-                target_date: copyToDate,
-                section: filters.section
+                fromDay: copyFromDate,
+                toDay: copyToDate
             });
             if (res.success) {
                 setIsCopyModalOpen(false);
+                setDynamicClasses([]);
+                fetchTimetables();
                 fetchClasses();
+                toast.success("Timetable copied successfully!");
+            } else {
+                toast.error(res.message || "Failed to copy timetable");
             }
+        } catch (error) {
+            console.error("Copy day error:", error);
+            toast.error("Failed to copy timetable");
         } finally {
             setIsActionLoading(false);
         }
@@ -185,13 +193,18 @@ const TimetableCalendarPage: React.FC = () => {
         }
         try {
             setIsActionLoading(true);
-            const res = await timetableApi.deleteTimetable(selectedTimetableId);
+            const res = await timetableApi.deleteEntry(selectedTimetableId);
             if (res.success) {
                 setDynamicClasses([]);
                 setIsDeleteModalOpen(false);
                 fetchTimetables();
                 fetchClasses();
+            } else {
+                toast.error(res.message || "Failed to delete timetable");
             }
+        } catch (error) {
+            console.error("Delete timetable error:", error);
+            toast.error("Failed to delete timetable");
         } finally {
             setIsActionLoading(false);
         }

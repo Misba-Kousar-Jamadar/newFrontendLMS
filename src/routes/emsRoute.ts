@@ -74,7 +74,6 @@ import { Outlet } from "react-router-dom";
 // import CIAReports from "../pages/ems/reports/CIAReports/CIAReports";
 // import EligibilityIneligibilityReports from "../pages/ems/reports/EligibilityIneligibilityReports/EligibilityIneligibilityReports";
 // import ConsolidatedneStudentsListReports from "../pages/ems/reports/ConsolidatedneStudentsList/ConsolidatedneStudentsList";
-
 // import ResultSheetReports from "../pages/ems/reports/ResultSheetReports/ResultSheetReports";
 // import ConsolidateFormAReports from "../pages/ems/reports/ConsolidateFormA/ConsolidateFormAReports";
 // import SearchStudentReports from "../pages/ems/reports/SearchStudent/SearchStudentReports";
@@ -84,7 +83,6 @@ import { Outlet } from "react-router-dom";
 // import GradeCardAcknowledgementReport from "../pages/ems/reports/GradeCardAcknowledgementReport/GradeCardAcknowledgementReport";
 // import StudentResultReport from "../pages/ems/reports/StudentResult/StudentResult";
 // import StudentPromotionReport from "../pages/ems/reports/StudentPromotion/StudentPromotion";
-
 // import ConsolidatedCourseRegistrationReport from "../pages/ems/reports/ConsolidatedCourseRegistrationReport/ConsolidatedCourseRegistrationReport";
 // import ConsolidatedSEEAbsenteesList from "../pages/ems/reports/ConsolidatedSEEAbsenteesList/ConsolidatedSEEAbsenteesList";
 // import AwardOfDegreeReports from "../pages/ems/reports/AwardOfDegree/AwardOfDegree";
@@ -103,6 +101,8 @@ import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnn
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 import ScheduleClassManagement from "../pages/ScheduleClassManagement/ScheduleClassManagement";
+import ClassManagementPage from "../pages/ems/ClassManagement/ClassManagementPage";
+import AttendanceManagementPage from "../pages/ems/AttendanceManagement/AttendanceManagementPage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -259,10 +259,16 @@ export const EMSROUTE = [
         element: TimetableListPage,
       },
       {
-        name: "Scheduled Classes",
-        href: "scheduled-classes",
+        name: "Class Management",
+        href: "class-management",
         roles: [],
         element: ScheduleClassManagement,
+      },
+      {
+        name: "Attendance Management",
+        href: "attendance-management",
+        roles: [],
+        element: AttendanceManagementPage,
       },
     ],
   },

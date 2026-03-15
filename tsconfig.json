@@ -27,6 +27,7 @@
   "exclude": [
     "node_modules",
     "build",
-    "dist"
+    "dist",
+    "node_modules/react-hook-form/**/*"
   ]
 }

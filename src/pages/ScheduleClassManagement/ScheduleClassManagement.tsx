@@ -2,11 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import DataTable from '../../components/Table/DataTable';
 import UIButton from '../../components/FormBuilder/fields/Button';
 import ScheduleClassForm from './ScheduleClassForm';
-import {
-    getCourseNameById,
-    getSectionNameById,
-    getTopicNameById
-} from '../../constants/scheduleConstants';
+import { courses, sections, topics, getCourseNameById, getSectionNameById, getTopicNameById } from '../../constants/scheduleConstants';
 import { scheduleClassApi } from '../../api/scheduleClassApi';
 import { toast } from 'react-toastify';
 

@@ -6,6 +6,7 @@ import {
   getSectionNameById,
   getTopicNameById
 } from "../constants/scheduleConstants";
+import { timetableApi } from "./timetableApi";
 
 const STORAGE_KEY = "scheduled_classes";
 
@@ -24,6 +25,7 @@ const normalize = (val: any) => {
  */
 const getComparisonKey = (item: any) => {
   const date = normalize(item.date || item.classDate);
+  const day = normalize(item.day);
   const startTime = item.startTime || "";
   const endTime = item.endTime || "";
   const time = normalize(item.time || (startTime && endTime ? `${startTime}-${endTime}` : ""));
@@ -34,7 +36,7 @@ const getComparisonKey = (item: any) => {
   const topic = normalize(item.topic || (item.topicId ? getTopicNameById(Number(item.topicId)) : ""));
   const location = normalize(item.location);
 
-  return `${date}|${time}|${course}|${section}|${topic}|${location}`;
+  return `${date}|${day}|${time}|${course}|${section}|${topic}|${location}`;
 };
 
 /**
@@ -54,7 +56,7 @@ const deduplicateData = (data: any[]) => {
 export const scheduleClassApi = {
   saveSchedule: async (data: any) => {
     try {
-      const response = await axiosInstance.post("/api/v1/schedule-class/save", data);
+      const response = await axiosInstance.post("/api/v1/comman_function/schedule-class", data);
       toast.success("Class scheduled successfully!");
       return { success: true, data: response.data };
     } catch (error: any) {
@@ -88,9 +90,21 @@ export const scheduleClassApi = {
   getAll: async () => {
     try {
       const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes");
-      // CRITICAL: Always deduplicate backend responses too, just in case!
-      const processedData = deduplicateData(response.data as any[]);
-      return { success: true, data: processedData };
+      const backendData = Array.isArray(response.data) ? response.data : [];
+      if (backendData.length > 0) {
+        const processedData = deduplicateData(backendData);
+        return { success: true, data: processedData };
+      }
+
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      let dataFiltered = [];
+      if (existingData) {
+        dataFiltered = JSON.parse(existingData);
+      } else {
+        dataFiltered = [...mockScheduledClasses];
+      }
+      const cleanedData = deduplicateData(dataFiltered);
+      return { success: true, data: cleanedData };
     } catch (error: any) {
       const existingData = localStorage.getItem(STORAGE_KEY);
       let data = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
@@ -103,7 +117,7 @@ export const scheduleClassApi = {
 
   delete: async (target: any) => {
     try {
-      await axiosInstance.delete(`/api/v1/schedule-class/delete/${target}`);
+      await axiosInstance.delete(`/api/v1/timetable/scheduled-classes/${target}`);
       return { success: true };
     } catch (error: any) {
       const existingData = localStorage.getItem(STORAGE_KEY);
@@ -122,5 +136,15 @@ export const scheduleClassApi = {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
       return { success: true, allData: filtered };
     }
-  }
+  },
+
+  // New methods for timetable operations
+  copyDay: timetableApi.copyDay.bind(timetableApi),
+  resetTimetableDates: timetableApi.resetTimetableDates.bind(timetableApi),
+  deleteTimetable: timetableApi.deleteTimetable.bind(timetableApi),
+  getTimetables: timetableApi.getTimetables.bind(timetableApi),
+  updateScheduledClass: timetableApi.updateScheduledClass.bind(timetableApi),
+  deleteScheduledClass: timetableApi.deleteScheduledClass.bind(timetableApi),
+  syncDateRange: timetableApi.syncDateRange.bind(timetableApi),
+  exportTimetablePdf: timetableApi.exportTimetablePdf.bind(timetableApi),
 };

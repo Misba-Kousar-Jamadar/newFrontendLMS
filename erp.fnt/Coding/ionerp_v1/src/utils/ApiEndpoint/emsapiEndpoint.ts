@@ -42,7 +42,9 @@ export const ApiEndpoint = {
     fetch_gc_sem: "comman_function/get_gc_sem",
     upload_gc_csv: "grade_card_no/upload_gc_csv",
     fetch_gc: "grade_card_no/fetch_gc",
-  }, allMaster: {
+  },
+  
+  allMaster: {
     get_all_masters_list: "all_master/all_masters_list",
     get_all_org_info: "",
     parents_occupation_master_list: "all_master/parents_occupation_master_list",
@@ -66,20 +68,55 @@ export const ApiEndpoint = {
     save_city: "all_master/save_city",
     course_occasion_type_list: "all_master/course_occasion_type_list",
   },
+
   academicBatch: {
     grade_type_details: "academic_batch/grade_type_details",
     getTabledata: "comman_function/academic_batch_list",
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
 
+  // ✅ FIXED: Topic Management Endpoints
   topic: {
+    // ✅ Add leading slash if missing
+    curriculumList: "/api/v1/topic/curriculum_list",  // Note the leading /
+    semesterList: "/api/v1/topic/semester_list",
     courseList: "/api/v1/topic/course_list",
-    sectionList: "/api/v1/topic/section_list",
+    sectionList: "/api/v1/topic/section_list_post",
     importTopic: "/api/v1/topic/import_topic",
     topicList: "/api/v1/topic/topic_list",
-    updateTopic: "/api/v1/topic/update_topic",
     deleteTopic: "/api/v1/topic/delete_topic",
+    updateTopic: "/api/v1/topic/update_topic",
+    instructorList: "/api/v1/topic/instructor_list",
+    updateInstructor: "/api/v1/topic/update_instructor",
+    cudosTopics: "/api/v1/topic/cudos_topics",
+    importCudosTopics: "/api/v1/topic/import_cudos_topics",
+    topicSchedules: "/api/v1/topic/topic_schedules",
+    updateSchedule: "/api/v1/topic/update_schedule",
+    addSchedule: "/api/v1/topic/add_schedule",
+    addExtraClass: "/api/v1/topic/add_extra_class",
+    updateMapping: "/api/v1/topic/update_mapping",
+    addNewTopic: "/api/v1/topic/add_new_topic",
   },
 
+  material: {
+    createMaterial: "/api/v1/material/create_material",
+    materialList: "/api/v1/material/material_list",
+    studentList: "/api/v1/material/student_list",
+    shareMaterial: "/api/v1/material/share_material",
+    downloadMaterial: "/api/v1/material/download_material",
+    updateMaterial: "/api/v1/material/update_material",
+    materialMappingList: "/api/v1/material/material_mapping_list",
+  },
+
+  timetable: {
+    scheduledClasses: "/api/v1/timetable/scheduled-classes",
+    scheduledClass: (id: number) => `/api/v1/timetable/scheduled-classes/${id}`,
+    deleteTimetable: (id: number) => `/api/v1/timetable/${id}`,
+    resetDates: (id: number) => `/api/v1/timetable/${id}/reset-dates`,
+    copyDay: "/api/v1/timetable/copy-day",
+    syncRange: (id: number) => `/api/v1/timetable/${id}/sync-range`,
+    exportPdf: "/api/v1/comman_function/timetable/export-pdf",
+    getTimetables: "/api/v1/timetable/timetables",
+  },
 
 } as const;

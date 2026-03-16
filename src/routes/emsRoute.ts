@@ -100,8 +100,6 @@ import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
-import ScheduleClassManagement from "../pages/ScheduleClassManagement/ScheduleClassManagement";
-import ClassManagementPage from "../pages/ems/ClassManagement/ClassManagementPage";
 import AttendanceManagementPage from "../pages/ems/AttendanceManagement/AttendanceManagementPage";
 export const EMSROUTE = [
   {
@@ -257,12 +255,6 @@ export const EMSROUTE = [
         href: "timetable",
         roles: [],
         element: TimetableListPage,
-      },
-      {
-        name: "Class Management",
-        href: "class-management",
-        roles: [],
-        element: ScheduleClassManagement,
       },
       {
         name: "Attendance Management",

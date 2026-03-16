@@ -1,504 +1,712 @@
-import React, { useState } from "react";
-import { Copy, RotateCcw, Trash2, Calendar as CalendarIcon, Check, X, AlertTriangle } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import axios from "axios";
+import {
+  Copy,
+  RotateCcw,
+  Trash2,
+  Calendar as CalendarIcon,
+  X,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  WifiOff,
+} from "lucide-react";
+import { ApiEndpoint } from "../../../utils/ApiEndpoint/emsapiEndpoint";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface LessonSlot {
-    id: number;
-    subject: string;
-    instructor: string;
-    room: string;
-    time: string;
-    type: "lecture" | "lab" | "tutorial" | "free";
+interface ScheduledClass {
+  id: number;
+  pgm_id: number;
+  dept_id: number;
+  academic_batch: string;
+  semester: number;
+  section: string;
+  date: string; // "YYYY-MM-DD"
+  start_time: string; // "08:30:00"
+  end_time: string; // "09:30:00"
+  crs_code: string;
+  faculty_id: number;
+  status: string;
+  batch_name: string;
 }
 
-interface CalendarCell {
-    day: string;
-    period: number;
-    slot: LessonSlot | null;
+interface GridSlot {
+  id: number;
+  subject: string;
+  time: string;
+  status: string;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  date: string;
+  section: string;
+  rawClass: ScheduledClass;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const PERIODS = [
-    { period: 1, time: "08:30 – 09:30" },
-    { period: 2, time: "09:30 – 10:30" },
-    { period: 3, time: "10:30 – 11:30" },
-    { period: 4, time: "11:30 – 12:30" },
-    { period: 5, time: "01:30 – 02:30" },
-    { period: 6, time: "02:30 – 03:30" },
-    { period: 7, time: "03:30 – 04:30" },
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 
-const SLOT_COLORS: Record<string, string> = {
-    lecture: "bg-blue-100 border-blue-400 text-blue-800",
-    lab: "bg-green-100 border-green-400 text-green-800",
-    tutorial: "bg-yellow-100 border-yellow-400 text-yellow-800",
-    free: "bg-gray-50 border-gray-200 text-gray-400",
+const PERIODS = [
+  { period: 1, start: "08:30", end: "09:30" },
+  { period: 2, start: "09:30", end: "10:30" },
+  { period: 3, start: "10:30", end: "11:30" },
+  { period: 4, start: "11:30", end: "12:30" },
+  { period: 5, start: "13:30", end: "14:30" },
+  { period: 6, start: "14:30", end: "15:30" },
+  { period: 7, start: "15:30", end: "16:30" },
+];
+
+const DAY_INDEX: Record<number, string> = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
 };
 
-// ─── Demo Timetable Data ──────────────────────────────────────────────────────
-const DEMO_TIMETABLE: Record<string, Record<number, LessonSlot>> = {
-    Monday: {
-        1: { id: 1, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 2, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "09:30 – 10:30", type: "lecture" },
-        4: { id: 3, subject: "DBMS Lab", instructor: "Dr. Priya N", room: "Lab-3", time: "11:30 – 12:30", type: "lab" },
-        5: { id: 4, subject: "OS Tutorial", instructor: "Prof. Mohan R", room: "CS-104", time: "01:30 – 02:30", type: "tutorial" },
-    },
-    Tuesday: {
-        1: { id: 5, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
-        3: { id: 6, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
-        5: { id: 7, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "01:30 – 02:30", type: "lab" },
-        6: { id: 8, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "02:30 – 03:30", type: "lab" },
-    },
-    Wednesday: {
-        2: { id: 9, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
-        3: { id: 10, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "10:30 – 11:30", type: "lecture" },
-        6: { id: 11, subject: "DS Tutorial", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "02:30 – 03:30", type: "tutorial" },
-        7: { id: 12, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "03:30 – 04:30", type: "lecture" },
-    },
-    Thursday: {
-        1: { id: 13, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 14, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "09:30 – 10:30", type: "lecture" },
-        4: { id: 15, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "11:30 – 12:30", type: "lab" },
-        5: { id: 16, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "01:30 – 02:30", type: "lab" },
-    },
-    Friday: {
-        1: { id: 17, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "08:30 – 09:30", type: "lecture" },
-        3: { id: 18, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
-        5: { id: 19, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "01:30 – 02:30", type: "lab" },
-        6: { id: 20, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "02:30 – 03:30", type: "lab" },
-        7: { id: 21, subject: "DBMS Tutorial", instructor: "Dr. Priya N", room: "CS-105", time: "03:30 – 04:30", type: "tutorial" },
-    },
-    Saturday: {
-        1: { id: 22, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 23, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
-    },
+// Normalise "08:30:00" → "08:30"
+const toHHMM = (t: string) => t?.slice(0, 5) ?? "";
+
+// Status → colour
+const STATUS_COLORS: Record<string, string> = {
+  active: "bg-blue-100 border-blue-400 text-blue-800",
+  completed: "bg-green-100 border-green-400 text-green-800",
+  cancelled: "bg-red-100 border-red-300 text-red-700",
+  pending: "bg-yellow-100 border-yellow-400 text-yellow-800",
 };
+const slotColor = (status: string) =>
+  STATUS_COLORS[status?.toLowerCase()] ??
+  "bg-gray-100 border-gray-300 text-gray-700";
 
 // ─── Component ────────────────────────────────────────────────────────────────
 const TimetableCalendarPage: React.FC = () => {
-    const [selectedSlot, setSelectedSlot] = useState<LessonSlot | null>(null);
-    const [selectedDay, setSelectedDay] = useState<string>("");
-    const [filters, setFilters] = useState({ department: "CSE", semester: "5", section: "A", batch: "2023-27" });
-    const [dynamicClasses, setDynamicClasses] = useState<any[]>([]);
+  // ── Filters
+  const [section, setSection] = useState<string>("A");
+  const [selectedDate, setSelectedDate] = useState<string>(
+    new Date().toISOString().split("T")[0],
+  );
 
-    // State for Management Actions
-    const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
-    const [isResetModalOpen, setIsResetModalOpen] = useState(false);
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [copyFromDay, setCopyFromDay] = useState("Monday");
-    const [copyToDay, setCopyToDay] = useState("Tuesday");
-    const [resetDate, setResetDate] = useState(new Date().toISOString().split('T')[0]);
+  // ── Data
+  const [classes, setClasses] = useState<ScheduledClass[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-    React.useEffect(() => {
-        const stored = localStorage.getItem("scheduled_classes");
-        if (stored) {
-            setDynamicClasses(JSON.parse(stored));
-        }
-    }, []);
+  // ── Slot modal
+  const [selectedSlot, setSelectedSlot] = useState<GridSlot | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string>("");
 
-    const handleSlotClick = (day: string, slot: LessonSlot | null) => {
-        if (slot) {
-            setSelectedDay(day);
-            setSelectedSlot(slot);
-        }
+  // ── Action modals
+  const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  // Copy Day state
+  const [copySourceDate, setCopySourceDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [copyTargetDate, setCopyTargetDate] = useState("");
+
+  // Reset / Delete need a sem_time_table_id; use a text input for now
+  const [semTimetableId, setSemTimetableId] = useState<string>("");
+
+  // Action loading/message
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
+  // ── Fetch scheduled classes
+  const fetchClasses = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params: Record<string, string> = { section };
+      // Pass date only if the user picked one
+      if (selectedDate) params.date = selectedDate;
+
+      const res = await axios.get<ScheduledClass[]>(
+        ApiEndpoint.timetable.scheduledClasses,
+        { baseURL: "http://127.0.0.1:8000", params },
+      );
+      setClasses(res.data);
+    } catch (err: any) {
+      setError("Failed to load scheduled classes. Is the backend running?");
+    } finally {
+      setLoading(false);
+    }
+  }, [section, selectedDate]);
+
+  useEffect(() => {
+    fetchClasses();
+  }, [fetchClasses]);
+
+  // ── Map classes → grid
+  const getSlot = (day: string, period: number): GridSlot | null => {
+    const p = PERIODS[period - 1];
+    const match = classes.find((cls) => {
+      const dow = new Date(cls.date).getDay();
+      const dayName = DAY_INDEX[dow];
+      return dayName === day && toHHMM(cls.start_time) === p.start;
+    });
+    if (!match) return null;
+    return {
+      id: match.id,
+      subject: match.crs_code,
+      time: `${toHHMM(match.start_time)} – ${toHHMM(match.end_time)}`,
+      status: match.status,
+      batchName: match.batch_name,
+      startTime: match.start_time,
+      endTime: match.end_time,
+      date: match.date,
+      section: match.section,
+      rawClass: match,
     };
+  };
 
-    const closeModal = () => {
-        setSelectedSlot(null);
-        setSelectedDay("");
-    };
+  // ── Summary counts
+  const totalClasses = classes.length;
+  const uniqueDates = new Set(classes.map((c) => c.date)).size;
+  const statusGroups = classes.reduce<Record<string, number>>((acc, c) => {
+    const s = c.status?.toLowerCase() ?? "unknown";
+    acc[s] = (acc[s] ?? 0) + 1;
+    return acc;
+  }, {});
 
-    const handleCopyDay = () => {
-        // Demonstration of copying classes logic
-        console.log(`Copying classes from ${copyFromDay} to ${copyToDay}`);
-        setIsCopyModalOpen(false);
-        alert(`Successfully copied classes from ${copyFromDay} to ${copyToDay} (Simulated)`);
-    };
+  // ─── Actions ────────────────────────────────────────────────────────────
+  const handleCopyDay = async () => {
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.post(ApiEndpoint.timetable.copyDay, null, {
+        baseURL: "http://127.0.0.1:8000",
+        params: {
+          source_date: copySourceDate,
+          target_date: copyTargetDate,
+          section,
+        },
+      });
+      setActionMsg(
+        `✅ Successfully copied classes from ${copySourceDate} to ${copyTargetDate}`,
+      );
+      fetchClasses();
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Copy failed"}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
-    const handleResetDate = () => {
-        console.log(`Resetting timetable for date: ${resetDate}`);
-        setIsResetModalOpen(false);
-        alert(`Timetable reset for ${resetDate} (Simulated)`);
-    };
+  const handleResetDates = async () => {
+    if (!semTimetableId) {
+      setActionMsg("❌ Please enter Timetable ID");
+      return;
+    }
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.patch(
+        `http://127.0.0.1:8000${ApiEndpoint.timetable.resetDates(Number(semTimetableId))}`,
+      );
+      setActionMsg("✅ Timetable dates reset successfully");
+      fetchClasses();
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Reset failed"}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
-    const handleDeleteTimetable = () => {
-        setDynamicClasses([]);
-        localStorage.removeItem("scheduled_classes");
-        setIsDeleteModalOpen(false);
-        alert("Timetable deleted successfully (Simulated)");
-    };
+  const handleDeleteTimetable = async () => {
+    if (!semTimetableId) {
+      setActionMsg("❌ Please enter Timetable ID");
+      return;
+    }
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.delete(
+        `http://127.0.0.1:8000${ApiEndpoint.timetable.deleteTimetable(Number(semTimetableId))}`,
+      );
+      setActionMsg("✅ Timetable deleted successfully");
+      setClasses([]);
+      setIsDeleteModalOpen(false);
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Delete failed"}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
-    const getSlot = (day: string, period: number): LessonSlot | null => {
-        // First check dynamic classes
-        const dayClasses = dynamicClasses.filter(cls => {
-            if (!cls.date) return false;
-            const clsDate = new Date(cls.date);
-            // Map 0-6 (Sun-Sat) to the DAYS array or skip if it's Sunday (index 0)
-            const dow = clsDate.getDay();
-            if (dow === 0) return false;
-            const dayName = DAYS[dow - 1];
-            if (dayName !== day) return false;
+  // ─── Render ──────────────────────────────────────────────────────────────
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold text-sm flex items-center justify-between">
+        <span>Timetable Calendar</span>
+        <button
+          onClick={fetchClasses}
+          disabled={loading}
+          title="Refresh"
+          className="flex items-center gap-1 text-xs bg-white/10 hover:bg-white/20 px-2 py-1 rounded transition"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+          />
+          Refresh
+        </button>
+      </div>
 
-            // Normalize time splitting for both - and –
-            const splitRegex = /\s*[-–]\s*/;
-            const startTime = cls.time?.split(splitRegex)[0];
-            const pTime = PERIODS.find(p => p.period === period)?.time.split(splitRegex)[0];
-            return startTime === pTime;
-        });
-
-        if (dayClasses.length > 0) {
-            const cls = dayClasses[0];
-            return {
-                id: cls.id,
-                subject: cls.course,
-                instructor: "Assigned Instructor",
-                room: cls.location || "TBD",
-                time: cls.time,
-                type: cls.courseType?.toLowerCase() === "theory" ? "lecture" : "lab"
-            };
-        }
-
-        return DEMO_TIMETABLE[day]?.[period] || null;
-    };
-
-    return (
-        <div className="p-6">
-            {/* ── Page Header ── */}
-            <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold text-sm">
-                Timetable Calendar
+      <div className="border rounded-b-md bg-white p-4">
+        {/* ── Filters ── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Section
+            </label>
+            <select
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+            >
+              {["A", "B", "C", "D"].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Date (filter by day)
+            </label>
+            <div className="relative">
+              <CalendarIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+              <input
+                type="date"
+                className="w-full border rounded pl-8 pr-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
             </div>
-
-            <div className="border rounded-b-md bg-white p-4">
-                {/* ── Filters ── */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-                    <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Department</label>
-                        <select
-                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
-                            value={filters.department}
-                            onChange={(e) => setFilters({ ...filters, department: e.target.value })}
-                        >
-                            <option value="CSE">CSE</option>
-                            <option value="ISE">ISE</option>
-                            <option value="ECE">ECE</option>
-                            <option value="MECH">MECH</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Semester</label>
-                        <select
-                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
-                            value={filters.semester}
-                            onChange={(e) => setFilters({ ...filters, semester: e.target.value })}
-                        >
-                            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Section</label>
-                        <select
-                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
-                            value={filters.section}
-                            onChange={(e) => setFilters({ ...filters, section: e.target.value })}
-                        >
-                            {["A", "B", "C", "D"].map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Batch</label>
-                        <select
-                            className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
-                            value={filters.batch}
-                            onChange={(e) => setFilters({ ...filters, batch: e.target.value })}
-                        >
-                            <option value="2023-27">2023-27</option>
-                            <option value="2022-26">2022-26</option>
-                            <option value="2021-25">2021-25</option>
-                        </select>
-                    </div>
-                </div>
-
-                {/* ── Legend ── */}
-                <div className="flex flex-wrap gap-3 mb-4">
-                    {(["lecture", "lab", "tutorial", "free"] as const).map((type) => (
-                        <div key={type} className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded border ${SLOT_COLORS[type]}`}>
-                            <span className="w-2 h-2 rounded-full bg-current opacity-70"></span>
-                            <span className="capitalize">{type}</span>
-                        </div>
-                    ))}
-                    <span className="text-xs text-gray-400 ml-2 self-center">Click a slot to view lesson schedule</span>
-                </div>
-
-                {/* ── Actions Toolbar ── */}
-                <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-50 p-2 rounded-lg border border-gray-100">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-2 ml-1">Management Actions</span>
-
-                    <button
-                        onClick={() => setIsCopyModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-blue-600 border border-blue-100 rounded-md text-xs font-medium hover:bg-blue-50 hover:border-blue-200 transition-all shadow-sm"
-                    >
-                        <Copy className="w-3.5 h-3.5" />
-                        Copy Class Day
-                    </button>
-
-                    <button
-                        onClick={() => setIsResetModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-orange-600 border border-orange-100 rounded-md text-xs font-medium hover:bg-orange-50 hover:border-orange-200 transition-all shadow-sm"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Reset Timetable Date
-                    </button>
-
-                    <button
-                        onClick={() => setIsDeleteModalOpen(true)}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-white text-red-600 border border-red-100 rounded-md text-xs font-medium hover:bg-red-50 hover:border-red-200 transition-all shadow-sm"
-                    >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete Timetable
-                    </button>
-                </div>
-
-                {/* ── Timetable Grid ── */}
-                <div className="overflow-x-auto rounded-lg border border-gray-200">
-                    <table className="w-full text-xs border-collapse">
-                        <thead>
-                            <tr className="bg-[#1f4e5f] text-white">
-                                <th className="border border-[#17404e] px-3 py-2.5 text-left font-semibold w-28">Period / Day</th>
-                                {DAYS.map((day) => (
-                                    <th key={day} className="border border-[#17404e] px-2 py-2.5 text-center font-semibold min-w-[130px]">{day}</th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {PERIODS.map(({ period, time }) => (
-                                <tr key={period} className={period % 2 === 0 ? "bg-gray-50" : "bg-white"}>
-                                    {/* Period label */}
-                                    <td className="border border-gray-200 px-3 py-2 font-medium text-gray-700 bg-gray-100 whitespace-nowrap">
-                                        <div className="font-semibold text-[#1f4e5f]">P{period}</div>
-                                        <div className="text-gray-400 text-[10px]">{time}</div>
-                                    </td>
-
-                                    {/* Day cells */}
-                                    {DAYS.map((day) => {
-                                        const slot = getSlot(day, period);
-                                        return (
-                                            <td key={day} className="border border-gray-200 p-1">
-                                                {slot ? (
-                                                    <button
-                                                        onClick={() => handleSlotClick(day, slot)}
-                                                        className={`w-full text-left rounded border px-2 py-1.5 transition-all hover:shadow-sm hover:scale-[1.02] cursor-pointer ${SLOT_COLORS[slot.type]}`}
-                                                    >
-                                                        <div className="font-semibold text-[11px] leading-tight truncate">{slot.subject}</div>
-                                                        <div className="text-[10px] mt-0.5 opacity-70 truncate">{slot.instructor}</div>
-                                                        <div className="text-[10px] opacity-60">{slot.room}</div>
-                                                    </button>
-                                                ) : (
-                                                    <div className="w-full h-10 rounded border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
-                                                        <span className="text-gray-300 text-[10px]">Free</span>
-                                                    </div>
-                                                )}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* ── Summary ── */}
-                <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {[
-                        { label: "Total Lectures", value: "15", color: "bg-blue-50 border-blue-200 text-blue-700" },
-                        { label: "Lab Sessions", value: "8", color: "bg-green-50 border-green-200 text-green-700" },
-                        { label: "Tutorials", value: "4", color: "bg-yellow-50 border-yellow-200 text-yellow-700" },
-                        { label: "Free Periods", value: "15", color: "bg-gray-50 border-gray-200 text-gray-500" },
-                    ].map((stat) => (
-                        <div key={stat.label} className={`rounded-lg border px-4 py-3 ${stat.color}`}>
-                            <div className="text-xl font-bold">{stat.value}</div>
-                            <div className="text-xs mt-0.5 opacity-80">{stat.label}</div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            {/* ═══════════════════════════════════════════════════
-          MODAL — Lesson Schedule Details
-      ═══════════════════════════════════════════════════ */}
-            {selectedSlot && (
-                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-                        {/* Header */}
-                        <div className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${selectedSlot.type === "lecture" ? "bg-blue-600" :
-                            selectedSlot.type === "lab" ? "bg-green-600" :
-                                selectedSlot.type === "tutorial" ? "bg-yellow-500" : "bg-gray-500"
-                            } text-white`}>
-                            <div>
-                                <p className="font-semibold text-sm">{selectedSlot.subject}</p>
-                                <p className="text-xs opacity-80 capitalize">{selectedSlot.type} — {selectedDay}</p>
-                            </div>
-                            <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
-                        </div>
-
-                        {/* Body — Lesson Schedule Details */}
-                        <div className="p-5 space-y-3">
-                            <div className="bg-gray-50 rounded-lg p-4 space-y-3">
-                                {[
-                                    { label: "📚 Subject", value: selectedSlot.subject },
-                                    { label: "👤 Instructor", value: selectedSlot.instructor },
-                                    { label: "🏛️ Room / Venue", value: selectedSlot.room },
-                                    { label: "⏰ Time", value: selectedSlot.time },
-                                    { label: "📅 Day", value: selectedDay },
-                                    { label: "🏷️ Type", value: selectedSlot.type.charAt(0).toUpperCase() + selectedSlot.type.slice(1) },
-                                ].map(({ label, value }) => (
-                                    <div key={label} className="flex items-start gap-3">
-                                        <span className="text-xs text-gray-500 w-32 shrink-0">{label}</span>
-                                        <span className="text-sm font-medium text-gray-800">{value}</span>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Lesson notes / schedule */}
-                            <div>
-                                <p className="text-xs font-medium text-gray-600 mb-1">📝 Lesson Schedule / Notes</p>
-                                <div className="text-sm text-gray-700 bg-gray-50 rounded p-3 border text-xs leading-relaxed">
-                                    {selectedSlot.subject === "Web Technologies" ? (
-                                        <span>Topics covered: HTML5 semantics, CSS Grid & Flexbox, React component lifecycle, state management patterns. Assignment due: 28-Feb-2026.</span>
-                                    ) : (
-                                        <span>Refer to course plan for lecture topics. Materials are shared in the LMS portal under <em>Manage Share Materials</em>.</span>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
-                            <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Close</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Copy Class Day
-            ═══════════════════════════════════════════════════ */}
-            {isCopyModalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all">
-                        <div className="bg-blue-600 px-4 py-3 flex justify-between items-center text-white">
-                            <div className="flex items-center gap-2">
-                                <Copy className="w-4 h-4" />
-                                <h3 className="font-semibold text-sm">Copy Class Day</h3>
-                            </div>
-                            <button onClick={() => setIsCopyModalOpen(false)} className="hover:opacity-75"><X className="w-5 h-5" /></button>
-                        </div>
-                        <div className="p-5 space-y-4">
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Copy From</label>
-                                <select
-                                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                                    value={copyFromDay}
-                                    onChange={(e) => setCopyFromDay(e.target.value)}
-                                >
-                                    {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
-                                </select>
-                            </div>
-                            <div className="flex justify-center">
-                                <div className="bg-blue-50 p-2 rounded-full">
-                                    <RotateCcw className="w-4 h-4 text-blue-500 rotate-90" />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Copy To</label>
-                                <select
-                                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                                    value={copyToDay}
-                                    onChange={(e) => setCopyToDay(e.target.value)}
-                                >
-                                    {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
-                                </select>
-                            </div>
-                            <p className="text-[10px] text-gray-400 bg-gray-50 p-2 rounded italic">
-                                Note: This will replicate all schedule slots from {copyFromDay} to {copyToDay} for the current selected configuration.
-                            </p>
-                        </div>
-                        <div className="px-5 py-4 bg-gray-50 flex gap-2">
-                            <button onClick={() => setIsCopyModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">Cancel</button>
-                            <button onClick={handleCopyDay} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-md shadow-blue-200 transition-colors">Copy Day</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Reset Timetable Date
-            ═══════════════════════════════════════════════════ */}
-            {isResetModalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
-                        <div className="bg-orange-500 px-4 py-3 flex justify-between items-center text-white">
-                            <div className="flex items-center gap-2">
-                                <RotateCcw className="w-4 h-4" />
-                                <h3 className="font-semibold text-sm">Reset Timetable Date</h3>
-                            </div>
-                            <button onClick={() => setIsResetModalOpen(false)} className="hover:opacity-75"><X className="w-5 h-5" /></button>
-                        </div>
-                        <div className="p-5 space-y-4">
-                            <div>
-                                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">Select Date to Reset</label>
-                                <div className="relative">
-                                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input
-                                        type="date"
-                                        className="w-full border border-gray-200 rounded-lg pl-10 pr-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition-all"
-                                        value={resetDate}
-                                        onChange={(e) => setResetDate(e.target.value)}
-                                    />
-                                </div>
-                            </div>
-                            <div className="bg-orange-50 p-3 rounded-lg flex gap-3 border border-orange-100">
-                                <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
-                                <p className="text-xs text-orange-700 leading-relaxed">
-                                    Warning: This will clear all manual schedule adjustments for the selected date. This action cannot be undone.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="px-5 py-4 bg-gray-50 flex gap-2">
-                            <button onClick={() => setIsResetModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">Cancel</button>
-                            <button onClick={handleResetDate} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 shadow-md shadow-orange-200 transition-colors">Reset Date</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════
-                MODAL — Delete Timetable (Confirmation)
-            ═══════════════════════════════════════════════════ */}
-            {isDeleteModalOpen && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
-                        <div className="p-6 text-center">
-                            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-red-50">
-                                <Trash2 className="w-8 h-8" />
-                            </div>
-                            <h3 className="text-lg font-bold text-gray-800 mb-2">Delete Timetable?</h3>
-                            <p className="text-sm text-gray-500 leading-relaxed">
-                                Are you sure you want to delete the entire timetable for
-                                <span className="font-semibold text-gray-700 ml-1">
-                                    {filters.department} - Sem {filters.semester} ({filters.section})
-                                </span>?
-                                <br />All scheduled classes will be permanently removed.
-                            </p>
-                        </div>
-                        <div className="px-6 py-4 bg-gray-50 flex gap-3">
-                            <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white transition-colors">No, Keep it</button>
-                            <button onClick={handleDeleteTimetable} className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 shadow-md shadow-red-200 transition-colors">Yes, Delete All</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Timetable ID (for reset/delete)
+            </label>
+            <input
+              type="number"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+              placeholder="e.g. 1"
+              value={semTimetableId}
+              onChange={(e) => setSemTimetableId(e.target.value)}
+            />
+          </div>
         </div>
-    );
+
+        {/* ── Legend ── */}
+        <div className="flex flex-wrap gap-3 mb-4">
+          {Object.entries(STATUS_COLORS).map(([type, cls]) => (
+            <div
+              key={type}
+              className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded border ${cls}`}
+            >
+              <span className="w-2 h-2 rounded-full bg-current opacity-70"></span>
+              <span className="capitalize">{type}</span>
+            </div>
+          ))}
+          <span className="text-xs text-gray-400 ml-2 self-center">
+            Click a slot for details
+          </span>
+        </div>
+
+        {/* ── Action Toolbar ── */}
+        <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-50 p-2 rounded-lg border border-gray-100">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-2 ml-1">
+            Management Actions
+          </span>
+          {actionMsg && (
+            <span
+              className={`text-xs ml-2 ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+            >
+              {actionMsg}
+            </span>
+          )}
+        </div>
+
+        {/* ── Loading / Error ── */}
+        {loading && (
+          <div className="flex items-center justify-center py-16 text-gray-400 gap-2">
+            <Loader2 className="w-5 h-5 animate-spin" />
+            <span className="text-sm">Loading scheduled classes…</span>
+          </div>
+        )}
+        {!loading && error && (
+          <div className="flex flex-col items-center justify-center py-12 text-red-500 gap-2">
+            <WifiOff className="w-8 h-8" />
+            <p className="text-sm font-medium">{error}</p>
+            <button
+              onClick={fetchClasses}
+              className="mt-2 text-xs px-3 py-1.5 bg-red-50 border border-red-200 rounded text-red-600 hover:bg-red-100"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* ── Timetable Grid ── */}
+        {!loading && !error && (
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-[#1f4e5f] text-white">
+                  <th className="border border-[#17404e] px-3 py-2.5 text-left font-semibold w-28">
+                    Period / Day
+                  </th>
+                  {DAYS.map((day) => (
+                    <th
+                      key={day}
+                      className="border border-[#17404e] px-2 py-2.5 text-center font-semibold min-w-[130px]"
+                    >
+                      {day}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PERIODS.map(({ period, start, end }) => (
+                  <tr
+                    key={period}
+                    className={period % 2 === 0 ? "bg-gray-50" : "bg-white"}
+                  >
+                    <td className="border border-gray-200 px-3 py-2 font-medium bg-gray-100 whitespace-nowrap">
+                      <div className="font-semibold text-[#1f4e5f]">
+                        P{period}
+                      </div>
+                      <div className="text-gray-400 text-[10px]">
+                        {start} – {end}
+                      </div>
+                    </td>
+                    {DAYS.map((day) => {
+                      const slot = getSlot(day, period);
+                      return (
+                        <td key={day} className="border border-gray-200 p-1">
+                          {slot ? (
+                            <button
+                              onClick={() => {
+                                setSelectedSlot(slot);
+                                setSelectedDay(day);
+                              }}
+                              className={`w-full text-left rounded border px-2 py-1.5 transition-all hover:shadow-sm hover:scale-[1.02] cursor-pointer ${slotColor(slot.status)}`}
+                            >
+                              <div className="font-semibold text-[11px] leading-tight truncate">
+                                {slot.subject}
+                              </div>
+                              <div className="text-[10px] mt-0.5 opacity-70 truncate">
+                                {slot.batchName}
+                              </div>
+                              <div className="text-[10px] opacity-60 capitalize">
+                                {slot.status}
+                              </div>
+                            </button>
+                          ) : (
+                            <div className="w-full h-10 rounded border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
+                              <span className="text-gray-300 text-[10px]">
+                                Free
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ── Empty state ── */}
+        {!loading && !error && classes.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-10 text-gray-400 gap-2 mt-4">
+            <CalendarIcon className="w-10 h-10 opacity-30" />
+            <p className="text-sm">
+              No scheduled classes found for Section {section} on {selectedDate}
+              .
+            </p>
+            <p className="text-xs">Try changing the date or section filter.</p>
+          </div>
+        )}
+
+        {/* ── Summary Stats ── */}
+        {!loading && !error && classes.length > 0 && (
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="rounded-lg border px-4 py-3 bg-blue-50 border-blue-200 text-blue-700">
+              <div className="text-xl font-bold">{totalClasses}</div>
+              <div className="text-xs mt-0.5 opacity-80">Total Classes</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-green-50 border-green-200 text-green-700">
+              <div className="text-xl font-bold">
+                {statusGroups["active"] ?? 0}
+              </div>
+              <div className="text-xs mt-0.5 opacity-80">Active</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-yellow-50 border-yellow-200 text-yellow-700">
+              <div className="text-xl font-bold">
+                {statusGroups["pending"] ?? 0}
+              </div>
+              <div className="text-xs mt-0.5 opacity-80">Pending</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-gray-50 border-gray-200 text-gray-500">
+              <div className="text-xl font-bold">{uniqueDates}</div>
+              <div className="text-xs mt-0.5 opacity-80">Days Scheduled</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Slot Details
+            ═══════════════════════════════════════════════ */}
+      {selectedSlot && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div
+              className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${slotColor(selectedSlot.status)}`}
+            >
+              <div>
+                <p className="font-semibold text-sm">{selectedSlot.subject}</p>
+                <p className="text-xs opacity-80 capitalize">
+                  {selectedSlot.status} — {selectedDay}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedSlot(null)}
+                className="text-current hover:opacity-75 text-xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                {[
+                  { label: "📚 Course Code", value: selectedSlot.subject },
+                  { label: "📅 Day", value: selectedDay },
+                  { label: "📆 Date", value: selectedSlot.date },
+                  {
+                    label: "⏰ Start Time",
+                    value: toHHMM(selectedSlot.startTime),
+                  },
+                  { label: "⏰ End Time", value: toHHMM(selectedSlot.endTime) },
+                  { label: "👥 Batch", value: selectedSlot.batchName },
+                  { label: "🔖 Section", value: selectedSlot.section },
+                  { label: "✅ Status", value: selectedSlot.status },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex items-start gap-3">
+                    <span className="text-xs text-gray-500 w-32 shrink-0">
+                      {label}
+                    </span>
+                    <span className="text-sm font-medium text-gray-800 capitalize">
+                      {value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
+              <button
+                onClick={() => setSelectedSlot(null)}
+                className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Copy Class Day
+            ═══════════════════════════════════════════════ */}
+      {isCopyModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="bg-blue-600 px-4 py-3 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <Copy className="w-4 h-4" />
+                <h3 className="font-semibold text-sm">Copy Class Day</h3>
+              </div>
+              <button onClick={() => setIsCopyModalOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+                  Source Date (copy FROM)
+                </label>
+                <input
+                  type="date"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={copySourceDate}
+                  onChange={(e) => setCopySourceDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+                  Target Date (copy TO)
+                </label>
+                <input
+                  type="date"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={copyTargetDate}
+                  onChange={(e) => setCopyTargetDate(e.target.value)}
+                />
+              </div>
+              {actionMsg && (
+                <p
+                  className={`text-xs ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-5 py-4 bg-gray-50 flex gap-2">
+              <button
+                onClick={() => setIsCopyModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCopyDay}
+                disabled={actionLoading || !copyTargetDate}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                Copy Day
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Reset Timetable Dates
+            ═══════════════════════════════════════════════ */}
+      {isResetModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="bg-orange-500 px-4 py-3 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-4 h-4" />
+                <h3 className="font-semibold text-sm">Reset Timetable Dates</h3>
+              </div>
+              <button onClick={() => setIsResetModalOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="bg-orange-50 p-3 rounded-lg flex gap-3 border border-orange-100">
+                <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
+                <p className="text-xs text-orange-700 leading-relaxed">
+                  This will clear all custom scheduled dates for Timetable ID:{" "}
+                  <strong>{semTimetableId || "—"}</strong>. This cannot be
+                  undone.
+                </p>
+              </div>
+              {actionMsg && (
+                <p
+                  className={`text-xs ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-5 py-4 bg-gray-50 flex gap-2">
+              <button
+                onClick={() => setIsResetModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleResetDates}
+                disabled={actionLoading || !semTimetableId}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-4 h-4" />
+                )}
+                Reset Dates
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Delete Timetable
+            ═══════════════════════════════════════════════ */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-red-50">
+                <Trash2 className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-800 mb-2">
+                Delete Timetable?
+              </h3>
+              <p className="text-sm text-gray-500 leading-relaxed">
+                This will permanently delete Timetable ID{" "}
+                <strong>{semTimetableId || "—"}</strong> and all its scheduled
+                classes.
+              </p>
+              {actionMsg && (
+                <p
+                  className={`text-xs mt-3 ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-6 py-4 bg-gray-50 flex gap-3">
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                No, Keep it
+              </button>
+              <button
+                onClick={handleDeleteTimetable}
+                disabled={actionLoading || !semTimetableId}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+                Yes, Delete All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default TimetableCalendarPage;

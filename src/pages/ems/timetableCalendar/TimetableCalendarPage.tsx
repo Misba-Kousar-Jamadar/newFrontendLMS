@@ -18,7 +18,7 @@ interface LessonSlot {
 
 interface CalendarCell {
     day: string;
-    
+
     period: number;
     slot: LessonSlot | null;
 }
@@ -213,13 +213,19 @@ const TimetableCalendarPage: React.FC = () => {
     const getSlot = (day: string, period: number): LessonSlot | null => {
         // First check dynamic classes
         const dayClasses = dynamicClasses.filter(cls => {
-            if (!cls.date) return false;
-            const clsDate = new Date(cls.date);
-            // Map 0-6 (Sun-Sat) to the DAYS array or skip if it's Sunday (index 0)
-            const dow = clsDate.getDay();
-            if (dow === 0) return false;
-            const dayName = DAYS[dow - 1];
-            if (dayName !== day) return false;
+            let matchDay = false;
+            if (cls.day && cls.day === day) {
+                matchDay = true;
+            } else if (cls.date) {
+                const clsDate = new Date(cls.date);
+                // Map 0-6 (Sun-Sat) to the DAYS array or skip if it's Sunday (index 0)
+                const dow = clsDate.getDay();
+                if (dow !== 0 && DAYS[dow - 1] === day) {
+                    matchDay = true;
+                }
+            }
+
+            if (!matchDay) return false;
 
             // Normalize time splitting for both - and –
             const splitRegex = /\s*[-–]\s*/;

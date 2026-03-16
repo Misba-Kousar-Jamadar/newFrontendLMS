@@ -1,352 +1,367 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import DataTable from "../../../components/Table/DataTable";
+import axiosInstance from "../../../utils/api";
+import { LocalStorageHelper } from "../../../utils/localStorageHelper";
+import { toast } from "react-toastify";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface MaterialRow {
-    id: number;
-    title: string;
-    type: string;
-    uploadedBy: string;
-    date: string;
-    sharedWith: string;
+    mat_id: number;
+    document_name: string;
+    file_name: string;
+    description: string;
+    created_by: number;
+    created_date: string;
 }
 
-interface StudentRow {
-    id: number;
-    name: string;
-    usno: string;
-    department: string;
-    semester: string;
-}
+interface SectionOption { id: number; section: string; }
+interface StudentOption { value: number; label: string; }
+interface MappedStudent { student_usn: string; student_name: string; }
 
-type ModalMode = "add" | "edit" | "import" | "viewStudents" | null;
-
-const MATERIAL_TYPES = ["PDF", "Video", "PPT", "Document", "Link", "Other"];
-
-const DUMMY_MATERIALS: MaterialRow[] = [
-    { id: 1, title: "Introduction to React", type: "PDF", uploadedBy: "Harish Metagudd", date: "19-Feb-2026", sharedWith: "CSE - Sem 5" },
-    { id: 2, title: "Component Lifecycle Video", type: "Video", uploadedBy: "Harish Metagudd", date: "19-Feb-2026", sharedWith: "CSE - Sem 5" },
-    { id: 3, title: "State Management Slides", type: "PPT", uploadedBy: "Harish Metagudd", date: "20-Feb-2026", sharedWith: "CSE - Sem 6" },
-];
-
-const DUMMY_STUDENTS: StudentRow[] = [
-    { id: 1, name: "Anjali Kumar", usno: "1CR21CS001", department: "CSE", semester: "5" },
-    { id: 2, name: "Rohit Sharma", usno: "1CR21CS002", department: "CSE", semester: "5" },
-    { id: 3, name: "Priya Nair", usno: "1CR21CS003", department: "CSE", semester: "5" },
-    { id: 4, name: "Amit Verma", usno: "1CR21CS004", department: "CSE", semester: "5" },
-];
-
-// ─── Default Form State ────────────────────────────────────────────────────────
-const defaultForm = { title: "", type: "", description: "", sharedWith: "" };
+type ModalMode = "add" | "edit" | "share" | "viewStudents" | null;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 const ManageShareMaterialsPage: React.FC = () => {
-    const [materials, setMaterials] = useState<MaterialRow[]>(DUMMY_MATERIALS);
+    const authState = LocalStorageHelper.getObject<any>("auth_state");
+    const userId: number = (authState as any)?.user_id ?? 1;
+
+    // ── Filter State ──────────────────────────────────────────────────────────
+    const [sectionId, setSectionId] = useState<number | "">("");
+    const [sectionOptions, setSectionOptions] = useState<SectionOption[]>([]);
+
+    // ── Data ──────────────────────────────────────────────────────────────────
+    const [materials, setMaterials] = useState<MaterialRow[]>([]);
+
+    // ── Modal ─────────────────────────────────────────────────────────────────
     const [modalMode, setModalMode] = useState<ModalMode>(null);
     const [selectedMaterial, setSelectedMaterial] = useState<MaterialRow | null>(null);
-    const [form, setForm] = useState(defaultForm);
-    const [importFile, setImportFile] = useState<File | null>(null);
-    const [activeTab, setActiveTab] = useState<"materials" | "students">("materials");
+    const [formTitle, setFormTitle] = useState("");
+    const [formDesc, setFormDesc] = useState("");
+    const [formFile, setFormFile] = useState<File | null>(null);
+    const [saving, setSaving] = useState(false);
 
-    // ── Handlers ────────────────────────────────────────────────────────────────
+    // ── Share ─────────────────────────────────────────────────────────────────
+    const [studentOptions, setStudentOptions] = useState<StudentOption[]>([]);
+    const [selectedUsns, setSelectedUsns] = useState<string[]>([]);
+    const [sharing, setSharing] = useState(false);
+
+    // ── View Students ─────────────────────────────────────────────────────────
+    const [mappedStudents, setMappedStudents] = useState<MappedStudent[]>([]);
+
+    // ── Load all sections on mount ────────────────────────────────────────────
+    useEffect(() => {
+        axiosInstance.get("/api/v1/material/dropdown/all_sections")
+            .then((r: any) => {
+                setSectionOptions(Array.isArray(r.data) ? r.data : []);
+            })
+            .catch(() => { });
+    }, []);
+
+    // ── Fetch material list ───────────────────────────────────────────────────
+    const fetchMaterials = useCallback(async () => {
+        if (!sectionId) {
+            toast.warn("Please select a Section first.");
+            return;
+        }
+        try {
+            const r = await axiosInstance.post<any>("/api/v1/material/material_list", {
+                academic_batch_id: 0,
+                semester_id: 0,
+                course_id: 0,
+                section_id: sectionId,
+            });
+            const d = r.data?.data ?? r.data;
+            setMaterials(Array.isArray(d) ? d : []);
+        } catch {
+            toast.error("Failed to load materials.");
+        }
+    }, [sectionId]);
+
+    // ── Modal helpers ─────────────────────────────────────────────────────────
+    const closeModal = () => {
+        setModalMode(null); setSelectedMaterial(null);
+        setFormTitle(""); setFormDesc(""); setFormFile(null);
+        setSelectedUsns([]); setStudentOptions([]); setMappedStudents([]);
+    };
+
     const openAdd = () => {
-        setForm(defaultForm);
-        setSelectedMaterial(null);
-        setModalMode("add");
+        if (!sectionId) { toast.warn("Please select a Section first."); return; }
+        setFormTitle(""); setFormDesc(""); setFormFile(null);
+        setSelectedMaterial(null); setModalMode("add");
     };
 
     const openEdit = (row: MaterialRow) => {
-        setForm({ title: row.title, type: row.type, description: "", sharedWith: row.sharedWith });
-        setSelectedMaterial(row);
-        setModalMode("edit");
+        setFormTitle(row.document_name); setFormDesc(row.description || "");
+        setFormFile(null); setSelectedMaterial(row); setModalMode("edit");
     };
 
-    const openImport = () => {
-        setImportFile(null);
-        setModalMode("import");
+    const openShare = async (row: MaterialRow) => {
+        setSelectedMaterial(row); setSelectedUsns([]); setStudentOptions([]);
+        setModalMode("share");
+        try {
+            const r = await axiosInstance.post<any>("/api/v1/material/student_list", { section_id: sectionId || 0 });
+            const d = r.data?.data ?? r.data;
+            setStudentOptions(Array.isArray(d) ? d : []);
+        } catch { toast.error("Failed to load students."); }
     };
 
-    const openViewStudents = (row: MaterialRow) => {
-        setSelectedMaterial(row);
+    const openViewStudents = async (row: MaterialRow) => {
+        setSelectedMaterial(row); setMappedStudents([]);
         setModalMode("viewStudents");
+        try {
+            const r = await axiosInstance.post<any>("/api/v1/material/material_mapping_list", { material_id: row.mat_id });
+            const d = r.data?.data ?? r.data;
+            setMappedStudents(Array.isArray(d) ? d : []);
+        } catch { toast.error("Failed to load student mapping."); }
     };
 
-    const closeModal = () => {
-        setModalMode(null);
-        setSelectedMaterial(null);
-        setForm(defaultForm);
-    };
+    const handleDownload = (row: MaterialRow) =>
+        window.open(`http://127.0.0.1:8000/api/v1/material/download_material/${row.mat_id}`, "_blank");
 
-    const handleSave = () => {
-        if (!form.title || !form.type) return;
-        if (modalMode === "add") {
-            const newRow: MaterialRow = {
-                id: materials.length + 1,
-                title: form.title,
-                type: form.type,
-                uploadedBy: "Harish Metagudd",
-                date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-                sharedWith: form.sharedWith || "—",
-            };
-            setMaterials([...materials, newRow]);
-        } else if (modalMode === "edit" && selectedMaterial) {
-            setMaterials(materials.map((m) => m.id === selectedMaterial.id ? { ...m, title: form.title, type: form.type, sharedWith: form.sharedWith } : m));
+    // ── Save (add / edit) ─────────────────────────────────────────────────────
+    const handleSave = async () => {
+        if (!formTitle.trim()) { toast.error("Title is required."); return; }
+        if (modalMode === "add" && !formFile) { toast.error("Please upload a file."); return; }
+        setSaving(true);
+
+        const fd = new FormData();
+        fd.append("title", formTitle.trim());
+        fd.append("description", formDesc);
+        if (formFile) fd.append("file", formFile);
+
+        try {
+            if (modalMode === "add") {
+                fd.append("academic_batch_id", "0");
+                fd.append("semester_id", "0");
+                fd.append("course_id", "0");
+                fd.append("section_id", String(sectionId));
+                fd.append("created_by", String(userId));
+                await axiosInstance.post("/api/v1/material/create_material", fd, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
+                toast.success("Material uploaded successfully!");
+            } else if (modalMode === "edit" && selectedMaterial) {
+                await axiosInstance.put(`/api/v1/material/update_material/${selectedMaterial.mat_id}`, fd, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
+                toast.success("Material updated successfully!");
+            }
+            closeModal();
+            fetchMaterials();
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || "Failed to save material.");
+        } finally {
+            setSaving(false);
         }
-        closeModal();
     };
 
-    const handleDelete = (row: MaterialRow) => {
-        if (window.confirm(`Delete "${row.title}"?`)) {
-            setMaterials(materials.filter((m) => m.id !== row.id));
+    // ── Share with students ───────────────────────────────────────────────────
+    const handleShare = async () => {
+        if (!selectedMaterial || selectedUsns.length === 0) { toast.error("Select at least one student."); return; }
+        setSharing(true);
+        try {
+            await axiosInstance.post("/api/v1/material/share_material", {
+                material_id: selectedMaterial.mat_id,
+                academic_batch_id: 0,
+                section_id: sectionId,
+                student_usns: selectedUsns,
+            });
+            toast.success("Material shared successfully!");
+            closeModal();
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || "Failed to share material.");
+        } finally {
+            setSharing(false);
         }
     };
 
-    const handleImportSubmit = () => {
-        if (!importFile) return;
-        alert(`"${importFile.name}" imported successfully!`);
-        closeModal();
-    };
+    const toggleUsn = (usn: string) =>
+        setSelectedUsns(prev => prev.includes(usn) ? prev.filter(u => u !== usn) : [...prev, usn]);
 
-    // ── Column Definitions ──────────────────────────────────────────────────────
+    // ── Column defs ───────────────────────────────────────────────────────────
     const materialColumns = useMemo(() => [
         { headerName: "Sl No.", valueGetter: (p: any) => p.node.rowIndex + 1, width: 80, flex: 0 },
-        { headerName: "Title", field: "title", flex: 2 },
-        { headerName: "Type", field: "type", width: 110, flex: 0 },
-        { headerName: "Uploaded By", field: "uploadedBy", flex: 1 },
-        { headerName: "Date", field: "date", width: 140, flex: 0 },
-        { headerName: "Shared With", field: "sharedWith", flex: 1 },
+        { headerName: "Title", field: "document_name", flex: 2 },
+        { headerName: "File Name", field: "file_name", flex: 2 },
+        { headerName: "Description", field: "description", flex: 2 },
+        { headerName: "Uploaded On", field: "created_date", width: 150, flex: 0 },
         {
-            headerName: "Actions",
-            field: "action",
-            width: 200,
-            flex: 0,
+            headerName: "Actions", field: "action", width: 300, flex: 0,
             cellRenderer: (params: any) => (
-                <div className="flex gap-2 items-center h-full">
+                <div className="flex gap-1 items-center h-full flex-wrap">
                     <button onClick={() => openEdit(params.data)} className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded">Edit</button>
+                    <button onClick={() => openShare(params.data)} className="text-xs bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded">Share</button>
                     <button onClick={() => openViewStudents(params.data)} className="text-xs bg-teal-600 hover:bg-teal-700 text-white px-2 py-1 rounded">Students</button>
-                    <button onClick={() => handleDelete(params.data)} className="text-xs bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded">Delete</button>
+                    <button onClick={() => handleDownload(params.data)} className="text-xs bg-orange-500 hover:bg-orange-600 text-white px-2 py-1 rounded">Download</button>
                 </div>
             ),
         },
-    ], [materials]);
-
-    const studentColumns = useMemo(() => [
-        { headerName: "Sl No.", valueGetter: (p: any) => p.node.rowIndex + 1, width: 80, flex: 0 },
-        { headerName: "Name", field: "name", flex: 2 },
-        { headerName: "USN", field: "usno", flex: 1 },
-        { headerName: "Department", field: "department", flex: 1 },
-        { headerName: "Semester", field: "semester", width: 110, flex: 0 },
     ], []);
 
-    // ── Render ──────────────────────────────────────────────────────────────────
+    const mappedStudentColumns = useMemo(() => [
+        { headerName: "Sl No.", valueGetter: (p: any) => p.node.rowIndex + 1, width: 80, flex: 0 },
+        { headerName: "USN", field: "student_usn", flex: 1 },
+        { headerName: "Name", field: "student_name", flex: 2 },
+    ], []);
+
+    // ── Render ────────────────────────────────────────────────────────────────
     return (
         <div className="p-6">
-            {/* ── Page Header ── */}
             <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold text-sm">
                 Manage Share Materials
             </div>
 
             <div className="border rounded-b-md bg-white">
-                {/* ── Tabs ── */}
-                <div className="flex border-b">
+                {/* ── Filter Bar ── */}
+                <div className="p-4 border-b bg-gray-50 flex flex-wrap gap-3 items-end">
+                    {/* Section */}
+                    <div className="flex flex-col gap-1">
+                        <label className="text-xs font-medium text-gray-600">
+                            Section <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                            className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f] min-w-[160px]"
+                            value={sectionId}
+                            onChange={e => setSectionId(Number(e.target.value))}
+                        >
+                            <option value="">Select Section</option>
+                            {sectionOptions.map(s => (
+                                <option key={s.id} value={s.id}>{s.section}</option>
+                            ))}
+                        </select>
+                    </div>
+
                     <button
-                        onClick={() => setActiveTab("materials")}
-                        className={`px-5 py-2 text-sm font-medium transition-colors ${activeTab === "materials" ? "border-b-2 border-[#1f4e5f] text-[#1f4e5f]" : "text-gray-500 hover:text-gray-700"}`}
+                        onClick={fetchMaterials}
+                        disabled={!sectionId}
+                        className="px-4 py-1.5 bg-[#1f4e5f] text-white text-sm rounded hover:bg-[#17404e] disabled:opacity-50 self-end"
                     >
-                        Materials
+                        Fetch Materials
                     </button>
-                    <button
-                        onClick={() => setActiveTab("students")}
-                        className={`px-5 py-2 text-sm font-medium transition-colors ${activeTab === "students" ? "border-b-2 border-[#1f4e5f] text-[#1f4e5f]" : "text-gray-500 hover:text-gray-700"}`}
-                    >
-                        View Students
-                    </button>
+
+                    {sectionOptions.length === 0 && (
+                        <p className="text-xs text-amber-600 self-end">Loading sections...</p>
+                    )}
                 </div>
 
                 <div className="p-4">
-                    {activeTab === "materials" ? (
-                        <DataTable
-                            columnDefs={materialColumns}
-                            rowData={materials}
-                            pagination
-                            pageSize={10}
-                            showAddButton
-                            showAddButtonName="Add Material"
-                            addButtonHandler={openAdd}
-                            showImportButton
-                            importButtonHandler={openImport}
-                            showExportButton
-                            showExportButtonName="Export"
-                            showExportFileName="share_materials"
-                        />
-                    ) : (
-                        <DataTable
-                            columnDefs={studentColumns}
-                            rowData={DUMMY_STUDENTS}
-                            pagination
-                            pageSize={10}
-                        />
-                    )}
+                    <DataTable
+                        columnDefs={materialColumns}
+                        rowData={materials}
+                        pagination
+                        pageSize={10}
+                        showAddButton
+                        showAddButtonName="Add Material"
+                        addButtonHandler={openAdd}
+                        showExportButton
+                        showExportButtonName="Export"
+                        showExportFileName="share_materials"
+                    />
                 </div>
             </div>
 
-            {/* ═══════════════════════════════════════════════════
-          MODAL — Add / Edit Material
-      ═══════════════════════════════════════════════════ */}
+            {/* ═══ MODAL — Add / Edit ═══ */}
             {(modalMode === "add" || modalMode === "edit") && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4">
-                        {/* Header */}
                         <div className="bg-[#1f4e5f] text-white px-4 py-3 rounded-t-lg flex justify-between items-center">
-                            <span className="font-semibold text-sm">
-                                {modalMode === "add" ? "Add Material" : "Edit Material"}
-                            </span>
-                            <button onClick={closeModal} className="text-white hover:text-gray-300 text-xl leading-none">&times;</button>
+                            <span className="font-semibold text-sm">{modalMode === "add" ? "Add Material" : "Edit Material"}</span>
+                            <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
                         </div>
-
-                        {/* Body */}
                         <div className="p-5 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Title <span className="text-red-500">*</span></label>
-                                <input
-                                    type="text"
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f]"
-                                    placeholder="Enter material title"
-                                    value={form.title}
-                                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Type <span className="text-red-500">*</span></label>
-                                <select
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f]"
-                                    value={form.type}
-                                    onChange={(e) => setForm({ ...form, type: e.target.value })}
-                                >
-                                    <option value="">Select Type</option>
-                                    {MATERIAL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Share With</label>
-                                <select
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f]"
-                                    value={form.sharedWith}
-                                    onChange={(e) => setForm({ ...form, sharedWith: e.target.value })}
-                                >
-                                    <option value="">Select Class/Group</option>
-                                    <option value="CSE - Sem 5">CSE - Sem 5</option>
-                                    <option value="CSE - Sem 6">CSE - Sem 6</option>
-                                    <option value="ISE - Sem 5">ISE - Sem 5</option>
-                                    <option value="All Students">All Students</option>
-                                </select>
+                                <input type="text" className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f]"
+                                    placeholder="Enter material title" value={formTitle} onChange={e => setFormTitle(e.target.value)} />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                <textarea
-                                    rows={3}
-                                    className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f] resize-none"
-                                    placeholder="Optional description..."
-                                    value={form.description}
-                                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                                />
+                                <textarea rows={3} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1f4e5f] resize-none"
+                                    placeholder="Optional description..." value={formDesc} onChange={e => setFormDesc(e.target.value)} />
                             </div>
-                            {modalMode === "add" && (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Upload File</label>
-                                    <input type="file" className="w-full text-sm text-gray-600 border rounded px-3 py-2" />
-                                </div>
-                            )}
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    {modalMode === "add" ? "Upload File " : "Replace File (optional) "}
+                                    <span className="text-gray-400 text-xs">(pdf, doc, docx, ppt, pptx)</span>
+                                    {modalMode === "add" && <span className="text-red-500"> *</span>}
+                                </label>
+                                <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx"
+                                    className="w-full text-sm text-gray-600 border rounded px-3 py-2"
+                                    onChange={e => setFormFile(e.target.files?.[0] || null)} />
+                                {formFile && <p className="text-xs text-green-600 mt-1">Selected: {formFile.name}</p>}
+                                {modalMode === "edit" && selectedMaterial && (
+                                    <p className="text-xs text-gray-500 mt-1">Current file: {selectedMaterial.file_name}</p>
+                                )}
+                            </div>
                         </div>
-
-                        {/* Footer */}
                         <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end gap-2">
                             <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Cancel</button>
-                            <button
-                                onClick={handleSave}
-                                className="px-4 py-2 text-sm bg-[#1f4e5f] text-white rounded hover:bg-[#17404e] disabled:opacity-50"
-                                disabled={!form.title || !form.type}
-                            >
-                                {modalMode === "add" ? "Add Material" : "Save Changes"}
+                            <button onClick={handleSave} disabled={saving || !formTitle.trim() || (modalMode === "add" && !formFile)}
+                                className="px-4 py-2 text-sm bg-[#1f4e5f] text-white rounded hover:bg-[#17404e] disabled:opacity-50">
+                                {saving ? "Saving..." : modalMode === "add" ? "Upload Material" : "Save Changes"}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════
-          MODAL — Import Material
-      ═══════════════════════════════════════════════════ */}
-            {modalMode === "import" && (
+            {/* ═══ MODAL — Share ═══ */}
+            {modalMode === "share" && selectedMaterial && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4">
                         <div className="bg-[#1f4e5f] text-white px-4 py-3 rounded-t-lg flex justify-between items-center">
-                            <span className="font-semibold text-sm">Import Material</span>
-                            <button onClick={closeModal} className="text-white hover:text-gray-300 text-xl leading-none">&times;</button>
+                            <span className="font-semibold text-sm">Share — {selectedMaterial.document_name}</span>
+                            <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
                         </div>
-                        <div className="p-5 space-y-4">
-                            <p className="text-sm text-gray-600">Upload a file to import materials. Supported formats: CSV, XLSX, PDF, ZIP.</p>
-                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                                <div className="text-4xl mb-2">📂</div>
-                                <p className="text-sm text-gray-500 mb-2">Drag & drop or click to select</p>
-                                <input
-                                    type="file"
-                                    accept=".csv,.xlsx,.pdf,.zip"
-                                    className="text-sm"
-                                    onChange={(e) => setImportFile(e.target.files?.[0] || null)}
-                                />
-                            </div>
-                            {importFile && (
-                                <p className="text-sm text-green-600 font-medium">Selected: {importFile.name}</p>
+                        <div className="p-4">
+                            {studentOptions.length === 0 ? (
+                                <p className="text-sm text-gray-500 text-center py-4">No students found for this section.</p>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between items-center mb-3">
+                                        <p className="text-sm text-gray-600">{studentOptions.length} student(s) available</p>
+                                        <button className="text-xs text-[#1f4e5f] underline"
+                                            onClick={() => setSelectedUsns(selectedUsns.length === studentOptions.length ? [] : studentOptions.map(s => String(s.value)))}>
+                                            {selectedUsns.length === studentOptions.length ? "Deselect All" : "Select All"}
+                                        </button>
+                                    </div>
+                                    <div className="max-h-64 overflow-y-auto border rounded divide-y">
+                                        {studentOptions.map(s => (
+                                            <label key={s.value} className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer">
+                                                <input type="checkbox" checked={selectedUsns.includes(String(s.value))} onChange={() => toggleUsn(String(s.value))} className="rounded" />
+                                                <span className="text-sm">{s.label}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    {selectedUsns.length > 0 && <p className="text-xs text-green-600 mt-2">{selectedUsns.length} selected</p>}
+                                </>
                             )}
                         </div>
-                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end gap-2">
+                        <div className="px-4 py-3 bg-gray-50 rounded-b-lg flex justify-end gap-2">
                             <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Cancel</button>
-                            <button
-                                onClick={handleImportSubmit}
-                                className="px-4 py-2 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
-                                disabled={!importFile}
-                            >
-                                Import
+                            <button onClick={handleShare} disabled={sharing || selectedUsns.length === 0}
+                                className="px-4 py-2 text-sm bg-[#1f4e5f] text-white rounded hover:bg-[#17404e] disabled:opacity-50">
+                                {sharing ? "Sharing..." : `Share with ${selectedUsns.length} Student(s)`}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* ═══════════════════════════════════════════════════
-          MODAL — View Students
-      ═══════════════════════════════════════════════════ */}
+            {/* ═══ MODAL — View Students ═══ */}
             {modalMode === "viewStudents" && selectedMaterial && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4">
                         <div className="bg-[#1f4e5f] text-white px-4 py-3 rounded-t-lg flex justify-between items-center">
-                            <span className="font-semibold text-sm">Students — {selectedMaterial.title}</span>
-                            <button onClick={closeModal} className="text-white hover:text-gray-300 text-xl leading-none">&times;</button>
+                            <span className="font-semibold text-sm">Students — {selectedMaterial.document_name}</span>
+                            <button onClick={closeModal} className="text-white hover:opacity-75 text-xl leading-none">&times;</button>
                         </div>
                         <div className="p-4">
-                            <table className="w-full text-sm border-collapse">
-                                <thead>
-                                    <tr className="bg-gray-100">
-                                        <th className="border px-3 py-2 text-left text-gray-600 font-semibold">Sl No.</th>
-                                        <th className="border px-3 py-2 text-left text-gray-600 font-semibold">Name</th>
-                                        <th className="border px-3 py-2 text-left text-gray-600 font-semibold">USN</th>
-                                        <th className="border px-3 py-2 text-left text-gray-600 font-semibold">Department</th>
-                                        <th className="border px-3 py-2 text-left text-gray-600 font-semibold">Semester</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {DUMMY_STUDENTS.map((s, i) => (
-                                        <tr key={s.id} className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                                            <td className="border px-3 py-2">{i + 1}</td>
-                                            <td className="border px-3 py-2">{s.name}</td>
-                                            <td className="border px-3 py-2 font-mono text-xs">{s.usno}</td>
-                                            <td className="border px-3 py-2">{s.department}</td>
-                                            <td className="border px-3 py-2">{s.semester}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                            {mappedStudents.length === 0 ? (
+                                <p className="text-sm text-gray-500 text-center py-4">No students have been shared this material yet.</p>
+                            ) : (
+                                <DataTable columnDefs={mappedStudentColumns} rowData={mappedStudents} pagination pageSize={10} />
+                            )}
                         </div>
                         <div className="px-4 py-3 bg-gray-50 rounded-b-lg flex justify-end">
                             <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Close</button>

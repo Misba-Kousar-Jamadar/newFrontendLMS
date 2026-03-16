@@ -24,6 +24,7 @@ const normalize = (val: any) => {
  */
 const getComparisonKey = (item: any) => {
   const date = normalize(item.date || item.classDate);
+  const day = normalize(item.day);
   const startTime = item.startTime || "";
   const endTime = item.endTime || "";
   const time = normalize(item.time || (startTime && endTime ? `${startTime}-${endTime}` : ""));
@@ -34,7 +35,7 @@ const getComparisonKey = (item: any) => {
   const topic = normalize(item.topic || (item.topicId ? getTopicNameById(Number(item.topicId)) : ""));
   const location = normalize(item.location);
 
-  return `${date}|${time}|${course}|${section}|${topic}|${location}`;
+  return `${date}|${day}|${time}|${course}|${section}|${topic}|${location}`;
 };
 
 /**
@@ -95,8 +96,14 @@ export const scheduleClassApi = {
 
       // Backend returned empty — fall back to localStorage or mock data
       const existingData = localStorage.getItem(STORAGE_KEY);
-      let data = existingData ? JSON.parse(existingData) : [...mockScheduledClasses];
-      const cleanedData = deduplicateData(data);
+      let dataFiltered = [];
+      if (existingData) {
+        dataFiltered = JSON.parse(existingData);
+      } else {
+        dataFiltered = [...mockScheduledClasses];
+      }
+
+      const cleanedData = deduplicateData(dataFiltered);
       return { success: true, data: cleanedData };
     } catch (error: any) {
       const existingData = localStorage.getItem(STORAGE_KEY);

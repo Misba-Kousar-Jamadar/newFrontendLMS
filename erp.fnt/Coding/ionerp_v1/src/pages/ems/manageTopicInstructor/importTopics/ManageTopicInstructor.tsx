@@ -311,12 +311,10 @@ const ManageTopicInstructor: React.FC = () => {
         headerName: "Edit",
         field: "action",
         width: 100,
-        cellRenderer: () => (
-          <span style={{ cursor: "pointer" }}>✏️</span>
-        ),
+        cellRenderer: () => <span style={{ cursor: "pointer" }}>✏️</span>,
       },
     ],
-    []
+    [],
   );
 
   // =====================================================
@@ -350,15 +348,11 @@ const ManageTopicInstructor: React.FC = () => {
 
           {/* Term */}
           <div>
-            <label className="block text-sm font-medium mb-1">
-              Term *
-            </label>
+            <label className="block text-sm font-medium mb-1">Term *</label>
             <select
               className="w-full border rounded px-2 py-2"
               value={filters.term}
-              onChange={(e) =>
-                setFilters({ ...filters, term: e.target.value })
-              }
+              onChange={(e) => setFilters({ ...filters, term: e.target.value })}
             >
               <option value="">Select Term</option>
               <option value="5">5 - Semester</option>
@@ -367,9 +361,7 @@ const ManageTopicInstructor: React.FC = () => {
 
           {/* Course */}
           <div>
-            <label className="block text-sm font-medium mb-1">
-              Course *
-            </label>
+            <label className="block text-sm font-medium mb-1">Course *</label>
             <select
               className="w-full border rounded px-2 py-2"
               value={filters.course}
@@ -388,9 +380,7 @@ const ManageTopicInstructor: React.FC = () => {
 
           {/* Section */}
           <div>
-            <label className="block text-sm font-medium mb-1">
-              Section *
-            </label>
+            <label className="block text-sm font-medium mb-1">Section *</label>
             <select
               className="w-full border rounded px-2 py-2"
               value={filters.section}

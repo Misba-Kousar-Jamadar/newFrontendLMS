@@ -7,6 +7,7 @@ interface ExtraClassModalProps {
   refresh: () => void;
 }
 
+// Modal component for adding an extra class to a topic
 export default function ExtraClassModal({ mapping_id, close, refresh }: ExtraClassModalProps) {
   const topicService = useTopicService();
   const [date, setDate] = useState("");

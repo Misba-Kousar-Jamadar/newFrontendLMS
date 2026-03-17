@@ -44,18 +44,29 @@ const TimetableListPage: React.FC = () => {
   }, []);
 
   const fetchData = async () => {
+  try {
     setLoading(true);
-    try {
-      const res = await scheduleClassApi.getAll();
-      if (res.success && res.data) {
-        setTimetableData(res.data);
+
+    const res = await api.get(
+      "/api/v1/timetable/scheduled-classes",
+      {
+        params: {
+          academic_batch_id: 1,
+          semester_id: selectedTerm || 1,
+        },
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    );
+
+    console.log("API DATA:", res.data);
+
+    setTimetableData(res.data || []);
+  } catch (error) {
+    console.error("Error fetching timetable:", error);
+    setError("Failed to load timetable");
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleDelete = async (id: any) => {
     if (
@@ -237,6 +248,11 @@ const TimetableListPage: React.FC = () => {
 
   return (
     <div style={pageStyle}>
+      {loading && (
+  <p style={{ padding: "10px", color: "#2563eb" }}>
+    Loading timetable...
+  </p>
+)}
       {error && (
         <div
           style={{
@@ -414,7 +430,7 @@ const TimetableListPage: React.FC = () => {
             type="time"
             value={startTime}
             onChange={(e) => {
-  setSelectedTerm(e.target.value);
+  setStartTime(e.target.value);
   fetchTimetable();
 }}
             style={selectStyle}
@@ -543,6 +559,9 @@ const TimetableListPage: React.FC = () => {
   )}
 </div>
 </div>
+{timetableData.length === 0 && !loading && (
+  <p style={{ padding: "10px" }}>No timetable data available</p>
+)}
 
       <div style={tableWrapper}>
   <div style={{ display: "flex", border: "1px solid #e5e7eb" }}>

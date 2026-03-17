@@ -1,33 +1,49 @@
 import React, { useState, useEffect } from "react";
-import { timetableApi } from "../../../../api/timetableApi";
-import { scheduleClassApi } from "../../../../api/scheduleClassApi";
+import api from "../../../../utils/api";
 import ScheduleClassModal from "./ScheduleClassModal";
-import { Trash2 } from "lucide-react";
+import { scheduleClassApi } from "../../../../api/scheduleClassApi";
 
-const TIME_SLOTS = [
-  "06:00", "07:00", "08:00", "09:00", "10:00", "11:00",
-  "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"
-];
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+import {
+  CopyClassDayModal,
+  DeleteTimetableModal,
+}from "../../../../components/TimetableOptions";
+import { toast } from "react-toastify";
+
+import { ViewTimetableModal } from "../../../../components/ViewTimetableModal";
 
 const TimetableListPage: React.FC = () => {
-  const departments = [
-    { id: 1, name: "Computer Science" },
-    { id: 2, name: "Electronics" },
-    { id: 3, name: "Mechanical" },
-  ];
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showViewModal, setShowViewModal] = useState(false);
 
   const [timetableData, setTimetableData] = useState<any[]>([]);
-
-  const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showScheduleClassModal, setShowScheduleClassModal] = useState(false);
-  const [selectedSemester, setSelectedSemester] = useState("");
-  const [selectedSection, setSelectedSection] = useState("");
+  const [showEditPopup, setShowEditPopup] = useState(false);
+  const [editingRow, setEditingRow] = useState<any>(null);
+  const [showTimetableModal, setShowTimetableModal] = useState(false);
 
-  const fetchTimetable = async () => {
+  const [selectedCurriculum, setSelectedCurriculum] = useState("");
+  const [selectedTerm, setSelectedTerm] = useState("");
+  const [selectedSection, setSelectedSection] = useState("");
+  const [selectedTimetable, setSelectedTimetable] = useState("");
+
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const [startTime, setStartTime] = useState("06:00");
+  const [endTime, setEndTime] = useState("17:00");
+
+  const [method, setMethod] = useState("Regular");
+  const [showOptions, setShowOptions] = useState(false);
+  
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
     setLoading(true);
     try {
       const res = await scheduleClassApi.getAll();
@@ -36,39 +52,148 @@ const TimetableListPage: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-      setError("Failed to load timetable data");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchTimetable();
-  }, []);
-
   const handleDelete = async (id: any) => {
-    if (window.confirm("Are you sure you want to delete this scheduled class?")) {
+    if (
+      window.confirm("Are you sure you want to delete this scheduled class?")
+    ) {
       try {
         await scheduleClassApi.delete(id);
-        fetchTimetable();
+        fetchData();
       } catch (err) {
         console.error("Delete failed", err);
       }
     }
   };
 
+  const fetchTimetable = async () => {
+    try {
+      setLoading(true);
+
+      const response = await api.get("/api/v1/timetable/timetables", {
+        params: {
+          term: selectedTerm || "1",
+          section: selectedSection || "A",
+        },
+      });
+
+      setTimetableData(response.data as any[]);
+    } catch (error) {
+      console.error("Error fetching timetable:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyClassDay = async (sourceDate: string, targetDate: string) => {
+    try {
+      // Get classes for source date
+      const sourceClasses = timetableData.filter(
+        (cls) => cls.date === sourceDate,
+      );
+
+      if (sourceClasses.length === 0) {
+        toast.info("No classes found on the source date");
+        return;
+      }
+
+      // Copy classes to target date
+      const copiedClasses = sourceClasses.map((cls) => ({
+        ...cls,
+        id: undefined,
+        date: targetDate,
+        createdAt: new Date().toISOString(),
+      }));
+
+      // Save each copied class
+      for (const classData of copiedClasses) {
+        await scheduleClassApi.saveSchedule(classData);
+      }
+
+      toast.success(
+        `Copied ${sourceClasses.length} classes from ${sourceDate} to ${targetDate}`,
+      );
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to copy classes");
+    }
+  };
+
+  const handleResetTimetable = async (resetDate: string) => {
+    try {
+      // Get classes for the specified date
+      const classesToDelete = timetableData.filter(
+        (cls) => cls.date === resetDate,
+      );
+
+      if (classesToDelete.length === 0) {
+        toast.info("No classes found on the specified date");
+        return;
+      }
+
+      // Delete each class
+      for (const classData of classesToDelete) {
+        await scheduleClassApi.delete(classData.id);
+      }
+
+      toast.success(
+        `Reset timetable for ${resetDate}. Deleted ${classesToDelete.length} classes.`,
+      );
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to reset timetable");
+    }
+  };
+
+  const handleDeleteTimetable = async (
+    deleteOption: string,
+    dateRange?: { startDate: string; endDate: string },
+  ) => {
+    try {
+      let classesToDelete: any[] = [];
+
+      if (deleteOption === "all") {
+        classesToDelete = timetableData;
+      } else if (deleteOption === "range" && dateRange) {
+        classesToDelete = timetableData.filter(
+          (cls) =>
+            cls.date >= dateRange.startDate && cls.date <= dateRange.endDate,
+        );
+      }
+
+      if (classesToDelete.length === 0) {
+        toast.info("No classes found to delete");
+        return;
+      }
+
+      // Delete each class
+      for (const classData of classesToDelete) {
+        await scheduleClassApi.delete(classData.id);
+      }
+
+      toast.success(`Deleted ${classesToDelete.length} classes`);
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to delete timetable");
+    }
+  };
+
+  const handleApply = () => {
+    fetchTimetable();
+  };
+
   const handleExportPDF = async () => {
     try {
       const academic_batch_id = 1;
-      const semester_id = selectedSemester || 1;
+      const semester_id = selectedTerm || 1;
 
-      const url = `${process.env.REACT_APP_API_URL}/api/v1/comman_function/timetable/export-pdf?academic_batch_id=${academic_batch_id}&semester_id=${semester_id}`;
+      const url = `http://127.0.0.1:8000/api/v1/comman_function/timetable/export-pdf?academic_batch_id=${academic_batch_id}&semester_id=${semester_id}`;
 
       const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error('Export failed');
-      }
 
       const blob = await response.blob();
 
@@ -83,9 +208,32 @@ const TimetableListPage: React.FC = () => {
       link.remove();
     } catch (error) {
       console.error("Export failed", error);
-      setError("Failed to export timetable PDF");
     }
   };
+
+  const days = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+
+  const timeSlots = [
+    "06:00",
+    "07:00",
+    "08:00",
+    "09:00",
+    "10:00",
+    "11:00",
+    "12:00",
+    "13:00",
+    "14:00",
+    "15:00",
+    "16:00",
+    "17:00",
+  ];
 
   return (
     <div style={pageStyle}>
@@ -102,180 +250,6 @@ const TimetableListPage: React.FC = () => {
           {error}
         </div>
       )}
-      <div style={{ marginBottom: "20px" }}>
-        <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600 }}>
-          📅 Timetable Management
-        </h1>
-        <p style={{ margin: "4px 0 0", color: "#6b7280", fontSize: "14px" }}>
-          View and manage class schedules for each department and semester.
-        </p>
-      </div>
-
-      {/* Filters */}
-      <div style={filterCard}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
-          >
-            Department
-          </label>
-          <select
-            style={selectStyle}
-            value={selectedDepartment}
-            onChange={(e) => setSelectedDepartment(e.target.value)}
-          >
-            <option value="">Select Department</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
-          >
-            Semester
-          </label>
-          <select
-            style={selectStyle}
-            value={selectedSemester}
-            onChange={(e) => setSelectedSemester(e.target.value)}
-          >
-            <option value="">Select Semester</option>
-            <option value="1">Semester 1</option>
-            <option value="2">Semester 2</option>
-            <option value="3">Semester 3</option>
-            <option value="4">Semester 4</option>
-          </select>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label
-            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
-          >
-            Section
-          </label>
-          <select
-            style={selectStyle}
-            value={selectedSection}
-            onChange={(e) => setSelectedSection(e.target.value)}
-          >
-            <option value="">Select Section</option>
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-          </select>
-        </div>
-        <button style={applyBtn} onClick={fetchTimetable}>
-          Apply
-        </button>
-      </div>
-
-      {/* Table */}
-      <div style={{ marginBottom: "15px", display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "10px" }}>
-        <button
-          style={{
-            backgroundColor: "#2563eb",
-            color: "#fff",
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            cursor: "pointer",
-            fontWeight: 500
-          }}
-          onClick={() => setShowScheduleClassModal(true)}
-        >
-          📅 Schedule Class
-        </button>
-      </div>
-
-      {/* Calendar Grid View */}
-      <div style={tableWrapper}>
-        <div style={{ display: 'flex', border: '1px solid #e5e7eb', borderRadius: '4px', overflow: 'hidden' }}>
-          {/* Time Column */}
-          <div style={{ width: '80px', flexShrink: 0, backgroundColor: '#f9fafb', borderRight: '1px solid #e5e7eb' }}>
-            <div style={{ height: '50px', borderBottom: '1px solid #e5e7eb', backgroundColor: '#8b8c8d' }}></div>
-            {TIME_SLOTS.map((time) => (
-              <div key={time} style={{ height: '80px', borderBottom: '1px solid #e5e7eb', padding: '8px', fontSize: '11px', color: '#4b5563', textAlign: 'right', fontWeight: 500 }}>
-                {formatTimeToAMPM(time)}
-              </div>
-            ))}
-          </div>
-
-          {/* Days Columns */}
-          {DAYS.map((day) => (
-            <div key={day} style={{ flex: 1, borderRight: '1px solid #e5e7eb', position: 'relative' }}>
-              <div style={{ height: '50px', borderBottom: '1px solid #e5e7eb', backgroundColor: '#8b8c8d', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '12px' }}>
-                {day}
-              </div>
-
-              <div style={{ position: 'relative', height: `${TIME_SLOTS.length * 80}px` }}>
-                {TIME_SLOTS.map((time, idx) => (
-                  <div key={`${day}-${time}`} style={{ height: '80px', borderBottom: '1px solid #f3f4f6', boxSizing: 'border-box' }}></div>
-                ))}
-
-                {/* Render classes for this day */}
-                {timetableData.filter(cls => cls.day === day).map((cls, idx) => {
-                  // Parse start time (e.g. "06:00", "14:30")
-                  const startTimeStr = cls.startTime || "09:00";
-                  const endTimeStr = cls.endTime || "10:00";
-
-                  const startParts = startTimeStr.split(':');
-                  const endParts = endTimeStr.split(':');
-
-                  const startHour = parseInt(startParts[0]) + parseInt(startParts[1] || '0') / 60;
-                  const endHour = parseInt(endParts[0]) + parseInt(endParts[1] || '0') / 60;
-
-                  // Calculate position relative to 06:00 AM (which is hour 6)
-                  const topOffset = (startHour - 6) * 80;
-                  const duration = endHour - startHour;
-                  const heightPixels = Math.max(duration * 80, 40);
-
-                  return (
-                    <div key={cls.id || idx} style={{
-                      position: 'absolute',
-                      top: `${topOffset}px`,
-                      left: '4px',
-                      right: '4px',
-                      height: `${heightPixels - 4}px`,
-                      backgroundColor: '#fef08a', // yellow-200
-                      borderRadius: '4px',
-                      padding: '6px',
-                      fontSize: '10px',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
-                      overflow: 'hidden',
-                      borderLeft: '3px solid #eab308', // yellow-500
-                      display: 'flex',
-                      flexDirection: 'column'
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#854d0e', fontSize: '11px' }}>
-                          {formatTimeToAMPM(startTimeStr)} - {formatTimeToAMPM(endTimeStr)}
-                        </div>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDelete(cls.id); }}
-                            style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', color: '#dc2626' }}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                      <div style={{ color: '#422006', fontWeight: 600, marginBottom: '2px' }}>{cls.course}</div>
-                      <div style={{ color: '#713f12', marginBottom: '1px' }}>Sec: {cls.section || 'N/A'}</div>
-                      <div style={{ color: '#713f12', marginBottom: '1px' }}>Type: {cls.courseType || 'Theory'}</div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* Schedule Class Modal */}
       <ScheduleClassModal
         show={showScheduleClassModal}
@@ -292,29 +266,523 @@ const TimetableListPage: React.FC = () => {
                 day: d.name,
                 startTime: d.startTime,
                 endTime: d.endTime,
-                time: `${d.startTime} - ${d.endTime}`
+                time: `${d.startTime} - ${d.endTime}`,
               });
             }
-            fetchTimetable();
             setShowScheduleClassModal(false);
+            fetchData();
           } catch (error) {
             console.error("Failed to save schedule:", error);
-            setError("Failed to save schedule");
           }
         }}
       />
+
+      {/* Options Modals */}
+      <CopyClassDayModal
+        isOpen={showCopyModal}
+        onClose={() => setShowCopyModal(false)}
+        onCopyComplete={(success: boolean, message: string) => {
+          console.log("Copy completed:", { success, message });
+        }}
+      />
+
+      <DeleteTimetableModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onDeleteComplete={(success: boolean, message: string) => {
+          console.log("Delete completed:", { success, message });
+        }}
+      />
+
+      <div style={{ marginBottom: "20px" }}>
+        <h1 style={{ margin: 0, fontSize: "24px", fontWeight: 600 }}>
+          📅 Timetable Management
+        </h1>
+        <p style={{ margin: "4px 0 0", color: "#6b7280", fontSize: "14px" }}>
+          View and manage class schedules for each department and semester.
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div style={filterCard}>
+        {/* Curriculum */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            Curriculum
+          </label>
+          <select
+            style={selectStyle}
+            value={selectedCurriculum}
+            onChange={(e) => setSelectedCurriculum(e.target.value)}
+          >
+            <option value="">Select Curriculum</option>
+            <option value="1">BE in Civil Engg 2024-2028</option>
+            <option value="2">BCA 2023-2026</option>
+          </select>
+        </div>
+
+        {/* Term */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>Term</label>
+          <select
+            style={selectStyle}
+            value={selectedTerm}
+            onChange={(e) => setSelectedTerm(e.target.value)}
+          >
+            <option value="">Select Term</option>
+            <option value="1">1st Semester</option>
+            <option value="2">2nd Semester</option>
+            <option value="3">3rd Semester</option>
+            <option value="4">4th Semester</option>
+          </select>
+        </div>
+
+        {/* Section */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>Section</label>
+          <select
+            style={selectStyle}
+            value={selectedSection}
+            onChange={(e) => setSelectedSection(e.target.value)}
+          >
+            <option value="">Select Section</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+          </select>
+        </div>
+
+        {/* Timetable */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            Timetable
+          </label>
+          <select
+            style={selectStyle}
+            value={selectedTimetable}
+            onChange={(e) => setSelectedTimetable(e.target.value)}
+          >
+            <option value="">Select Timetable</option>
+            <option value="1">01-07-2026 to 05-01-2027</option>
+          </select>
+        </div>
+
+        {/* Start Date */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            Start Date
+          </label>
+          <input
+            type="date"
+            style={selectStyle}
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
+        </div>
+
+        {/* End Date */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            End Date
+          </label>
+          <input
+            type="date"
+            style={selectStyle}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+        </div>
+
+       
+      </div>
+
+      {/* Time Settings */}
+      <div
+        style={{
+          display: "flex",
+          gap: "20px",
+          marginBottom: "20px",
+          alignItems: "center",
+        }}
+      >
+        {/* Start Time */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            Start Time
+          </label>
+          <input
+            type="time"
+            value={startTime}
+            onChange={(e) => {
+  setSelectedTerm(e.target.value);
+  fetchTimetable();
+}}
+            style={selectStyle}
+          />
+        </div>
+
+        {/* End Time */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            End Time
+          </label>
+          <input
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            style={selectStyle}
+          />
+        </div>
+
+        {/* Regular / Bypass */}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label style={{ fontSize: "13px", fontWeight: "600" }}>
+            Regular/Bypass Method
+          </label>
+          <select
+            value={method}
+            onChange={(e) => setMethod(e.target.value)}
+            style={selectStyle}
+          >
+            <option value="Regular">Regular</option>
+            <option value="Bypass">Bypass</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Table Actions */}
+      <div style={{ marginBottom: "15px", display: "flex", gap: "10px" }}>
+  <button
+    style={{
+      backgroundColor: "#2563eb",
+      color: "#fff",
+      padding: "8px 16px",
+      borderRadius: "6px",
+      border: "none",
+      cursor: "pointer",
+    }}
+    onClick={() => setShowScheduleClassModal(true)}
+  >
+    Schedule Class
+  </button>
+
+  {/* OPTIONS BUTTON */}
+  <div style={{ position: "relative" }}>
+  <button
+    style={{
+      backgroundColor: "#e5e7eb",
+      padding: "8px 16px",
+      borderRadius: "6px",
+      border: "none",
+      cursor: "pointer",
+    }}
+    onClick={() => setShowOptions(!showOptions)}
+  >
+    Options ▼
+  </button>
+
+  {showOptions && (
+    <div
+      style={{
+        position: "absolute",
+        top: "40px",
+        left: 0,
+        backgroundColor: "#fff",
+        border: "1px solid #e5e7eb",
+        borderRadius: "6px",
+        boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
+        width: "180px",
+        zIndex: 10,
+      }}
+    >
+      <div
+  style={optionItem}
+  onClick={() => {
+  setShowViewModal(true);
+  setShowOptions(false);
+}}
+>
+  Export Timetable
+</div>
+
+<div
+  style={optionItem}
+  onClick={() => {
+    setShowCopyModal(true);
+    setShowOptions(false);
+  }}
+>
+  Copy Class Day
+</div>
+
+<div
+  style={optionItem}
+  onClick={() => {
+    setShowResetModal(true);
+    setShowOptions(false);
+  }}
+>
+  Reset Timetable
+</div>
+
+<div
+  style={{
+    ...optionItem,
+    color: "red",
+    borderBottom: "none",
+  }}
+  onClick={() => {
+    setShowDeleteModal(true);
+    setShowOptions(false);
+  }}
+>
+  Delete
+</div>
+
     </div>
+  )}
+</div>
+</div>
+
+      <div style={tableWrapper}>
+  <div style={{ display: "flex", border: "1px solid #e5e7eb" }}>
+    
+    {/* TIME COLUMN */}
+    <div style={{ width: "90px", background: "#f9fafb" }}>
+      <div style={{ height: "50px" }}></div>
+      {timeSlots.map((time) => (
+        <div
+          key={time}
+          style={{
+            height: "80px",
+            borderBottom: "1px solid #e5e7eb",
+            fontSize: "12px",
+            padding: "5px",
+            textAlign: "right",
+          }}
+        >
+          {formatTimeToAMPM(time)}
+        </div>
+      ))}
+    </div>
+
+    {/* DAYS */}
+    {days.map((day) => (
+      <div key={day} style={{ flex: 1, position: "relative" }}>
+        
+        {/* HEADER */}
+        <div
+          style={{
+            height: "50px",
+            background: "#6b7280",
+            color: "#fff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: 600,
+          }}
+        >
+          {day}
+        </div>
+
+        {/* GRID */}
+        <div style={{ position: "relative", height: `${timeSlots.length * 80}px` }}>
+          
+          {timeSlots.map((_, i) => (
+            <div
+              key={i}
+              style={{
+                height: "80px",
+                borderBottom: "1px solid #f3f4f6",
+              }}
+            ></div>
+          ))}
+
+          {/* CLASSES */}
+          {timetableData
+            .filter((c) => c.day === day)
+            .map((cls, i) => {
+              const start = cls.startTime?.slice(0, 5) || "09:00";
+              const end = cls.endTime?.slice(0, 5) || "10:00";
+
+              const startParts = start.split(":").map(Number);
+const endParts = end.split(":").map(Number);
+
+const startInMinutes = startParts[0] * 60 + startParts[1];
+const endInMinutes = endParts[0] * 60 + endParts[1];
+
+const top = (startInMinutes - 6 * 60);
+const height = (endInMinutes - startInMinutes);
+              return (
+                <div
+                  key={i}
+                  style={{
+                    position: "absolute",
+                    top: `${top}px`,
+                    left: "5px",
+                    right: "5px",
+                    height: `${height}px`,
+                    background: "#bfdbfe",
+                    borderLeft: "4px solid #2563eb",
+                    padding: "5px",
+                    fontSize: "11px",
+                    borderRadius: "4px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+  <div style={{ fontWeight: 600, fontSize: "10px" }}>
+    {formatTimeToAMPM(start)} - {formatTimeToAMPM(end)}
+  </div>
+
+  <div style={{ display: "flex", gap: "5px" }}>
+    <span
+      style={{ cursor: "pointer" }}
+      onClick={() => {
+        setEditingRow(cls);
+        setShowEditPopup(true);
+      }}
+    >
+      ✏️
+    </span>
+
+    <span
+      style={{ cursor: "pointer", color: "red" }}
+      onClick={() => handleDelete(cls.id)}
+    >
+      🗑️
+    </span>
+  </div>
+</div>
+
+<div style={{ fontSize: "11px", fontWeight: 600 }}>
+  {cls.subject || cls.course}
+</div>
+
+<div style={{ fontSize: "10px" }}>
+  {cls.faculty}
+</div>
+                </div>
+              );
+            })}
+        </div>
+      </div>
+    ))}
+  </div>
+</div>
+
+      {/* Edit Popup */}
+      {showEditPopup && (
+  <div style={popupOverlay}>
+    <div style={{ ...popupBox, width: "400px" }}>
+      <h3 style={{ marginBottom: "15px" }}>Edit Class</h3>
+
+      {/* Class Day */}
+      <div style={{ marginBottom: "10px", fontSize: "14px" }}>
+        <strong>Class:</strong> {editingRow?.day}
+      </div>
+
+      {/* Time Inputs */}
+      <div style={{ display: "flex", gap: "10px", marginBottom: "10px" }}>
+        <div>
+          <label style={{ fontSize: "12px" }}>Start Time *</label>
+          <input
+            type="time"
+            value={editingRow?.startTime || ""}
+            onChange={(e) =>
+              setEditingRow({
+                ...editingRow,
+                startTime: e.target.value,
+              })
+            }
+            style={inputStyle}
+          />
+        </div>
+
+        <div>
+          <label style={{ fontSize: "12px" }}>End Time *</label>
+          <input
+            type="time"
+            value={editingRow?.endTime || ""}
+            onChange={(e) =>
+              setEditingRow({
+                ...editingRow,
+                endTime: e.target.value,
+              })
+            }
+            style={inputStyle}
+          />
+        </div>
+      </div>
+
+      {/* Course Dropdown */}
+      <div style={{ marginBottom: "15px" }}>
+        <label style={{ fontSize: "12px" }}>Course *</label>
+        <select
+          value={editingRow?.course || ""}
+          onChange={(e) =>
+            setEditingRow({
+              ...editingRow,
+              course: e.target.value,
+            })
+          }
+          style={{ ...inputStyle, width: "100%" }}
+        >
+          <option value="">Select Course</option>
+          <option value="Break">Break</option>
+          <option value="ACVC403">ACVC403 - Analysis of Structures</option>
+          <option value="ACVC404">ACVC404 - Hydrology</option>
+          <option value="AHRM407">AHRM407 - Research Methodology</option>
+          <option value="AHTC406">AHTC406 - Technical Management</option>
+          <option value="AMBE408">AMBE408 - Biology for Engineers</option>
+        </select>
+      </div>
+
+      {/* Buttons */}
+      <div style={{ textAlign: "right" }}>
+        <button
+          style={cancelBtn}
+          onClick={() => setShowEditPopup(false)}
+        >
+          Close
+        </button>
+
+        <button
+          style={saveBtn}
+          onClick={() => {
+            const updated = timetableData.map((item) =>
+              item.id === editingRow.id ? editingRow : item
+            );
+
+            setTimetableData(updated);
+            setShowEditPopup(false);
+          }}
+        >
+          Update
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+      {/* Timetable Modal */}
+      <ViewTimetableModal
+  isOpen={showViewModal}
+  onClose={() => setShowViewModal(false)}
+  onExport={handleExportPDF}
+  timetableData={timetableData}
+/>
+    </div>
+
   );
 };
 
 // Helper to convert "06:00" to "06:00 AM"
 const formatTimeToAMPM = (timeStr: string) => {
   if (!timeStr) return "";
-  const [h, m] = timeStr.split(':');
+  const [h, m] = timeStr.split(":");
   const hour = parseInt(h);
-  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const ampm = hour >= 12 ? "PM" : "AM";
   const num = hour % 12 || 12;
-  return `${num.toString().padStart(2, '0')}:${m || '00'} ${ampm}`;
+  return `${num.toString().padStart(2, "0")}:${m || "00"} ${ampm}`;
 };
 
 const pageStyle: React.CSSProperties = {
@@ -362,16 +830,20 @@ const tableStyle: React.CSSProperties = {
 };
 
 const thStyle: React.CSSProperties = {
-  textAlign: "left",
+  textAlign: "center",
   padding: "10px",
   borderBottom: "1px solid #e5e7eb",
   backgroundColor: "#f3f4f6",
+  fontWeight: 600,
 };
 
 const tdStyle: React.CSSProperties = {
   padding: "12px",
   borderBottom: "1px solid #e5e7eb",
   transition: "background-color 0.2s",
+  textAlign: "center",
+  verticalAlign: "middle",
+  minWidth: "120px",
 };
 
 const editBtn: React.CSSProperties = {
@@ -417,4 +889,9 @@ const saveBtn: React.CSSProperties = {
   border: "none",
 };
 
+const optionItem: React.CSSProperties = {
+  padding: "10px",
+  cursor: "pointer",
+  borderBottom: "1px solid #f3f4f6",
+};
 export default TimetableListPage;

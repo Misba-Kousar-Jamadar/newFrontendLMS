@@ -7,12 +7,12 @@ interface ScheduleClassModalProps {
 }
 
 const defaultDays = [
-    { id: 1, name: 'Monday', selected: true, startTime: '', endTime: '' },
+    { id: 1, name: 'Monday', selected: false, startTime: '', endTime: '' },
     { id: 2, name: 'Tuesday', selected: false, startTime: '', endTime: '' },
-    { id: 3, name: 'Wednesday', selected: true, startTime: '', endTime: '' },
-    { id: 4, name: 'Thursday', selected: true, startTime: '', endTime: '' },
-    { id: 5, name: 'Friday', selected: true, startTime: '', endTime: '' },
-    { id: 6, name: 'Saturday', selected: true, startTime: '', endTime: '' },
+    { id: 3, name: 'Wednesday', selected: false, startTime: '', endTime: '' },
+    { id: 4, name: 'Thursday', selected: false, startTime: '', endTime: '' },
+    { id: 5, name: 'Friday', selected: false, startTime: '', endTime: '' },
+    { id: 6, name: 'Saturday', selected: false, startTime: '', endTime: '' },
     { id: 7, name: 'Sunday', selected: false, startTime: '', endTime: '' },
 ];
 
@@ -33,9 +33,27 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ show, onClose, 
     };
 
     const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        onSave({ courseType, course, batch, days: days.filter(d => d.selected) });
-    };
+    e.preventDefault();
+
+    const selectedDays = days
+        .filter(d => d.selected && d.startTime && d.endTime)
+        .map(d => ({
+    day: d.name,   // 🔥 THIS IS THE FIX
+    startTime: d.startTime,
+    endTime: d.endTime,
+}));
+    if (!course || !batch || selectedDays.length === 0) {
+        alert("Please fill all required fields");
+        return;
+    }
+
+    onSave({
+        courseType,
+        course,
+        batch,
+        days: selectedDays,
+    });
+};
 
     return (
         <div style={popupOverlay}>
@@ -77,14 +95,14 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ show, onClose, 
 
                     <div style={{ marginTop: '20px' }}>
                         <div style={{ display: 'flex', marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid #ddd' }}>
-                            <div style={{ width: '120px', fontWeight: 600, fontSize: '14px' }}>Day</div>
+                            <div style={{ width: '140px', fontWeight: 600, fontSize: '14px' }}>Day</div>
                             <div style={{ flex: 1, fontWeight: 600, fontSize: '14px' }}>Class Start Time</div>
                             <div style={{ flex: 1, fontWeight: 600, fontSize: '14px' }}>Class End Time</div>
                         </div>
 
                         {days.map((day) => (
                             <div key={day.id} style={{ display: 'flex', alignItems: 'center', marginBottom: '10px' }}>
-                                <div style={{ width: '120px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ width: '140px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <input
                                         type="checkbox"
                                         checked={day.selected}

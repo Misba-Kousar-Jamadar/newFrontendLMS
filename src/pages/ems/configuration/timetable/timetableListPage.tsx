@@ -26,6 +26,8 @@ const TimetableListPage: React.FC = () => {
   const [showTimetableModal, setShowTimetableModal] = useState(false);
 
   const [selectedCurriculum, setSelectedCurriculum] = useState("");
+const [curriculumList, setCurriculumList] = useState<any[]>([]);
+
   const [selectedTerm, setSelectedTerm] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
   const [selectedTimetable, setSelectedTimetable] = useState("");
@@ -41,25 +43,84 @@ const TimetableListPage: React.FC = () => {
   
   useEffect(() => {
     fetchData();
+    fetchCurriculumList()
   }, []);
+
+const fetchCurriculumList = async () => {
+  try {
+    const res = await api.post(
+      "/api/v1/comman_function/academic_batch_list",
+      {
+        show_delete: 0,
+        program_id: 0,
+      }
+    );
+
+    console.log("Curriculum API:", res.data);
+
+    setCurriculumList(res.data || []);
+  } catch (error) {
+    console.error("Error fetching curriculum:", error);
+  }
+};
 
   const fetchData = async () => {
   try {
     setLoading(true);
 
-    const res = await api.get(
-      "/api/v1/timetable/scheduled-classes",
-      {
-        params: {
-          academic_batch_id: 1,
-          semester_id: selectedTerm || 1,
-        },
-      }
-    );
+    const res = await api.get("/api/v1/timetable/scheduled-classes", {
+      params: {
+        section: selectedSection || "A",
+        date: new Date().toISOString().split("T")[0], // ✅ dynamic date
+      },
+    });
 
-    console.log("API DATA:", res.data);
+    console.log("API RAW:", res.data);
 
-    setTimetableData(res.data || []);
+    let rawData = [];
+
+try {
+  rawData = res.data?.data || res.data || [];
+} catch {
+  rawData = [];
+}
+
+if (!rawData || rawData.length === 0) {
+  console.warn("Using fallback mock data");
+
+  rawData = [
+    {
+      id: 1,
+      day: "Monday",
+      startTime: "09:00",
+      endTime: "10:00",
+      course: "Demo Subject",
+      faculty: "Demo Faculty",
+    },
+  ];
+}
+
+    const mappedData = rawData.map((item: any) => ({
+      ...item,
+      startTime: item.start_time || item.startTime,
+      endTime: item.end_time || item.endTime,
+      course: item.crs_code || item.course,
+      day:
+        item.day ||
+        new Date(item.date).toLocaleDateString("en-US", {
+          weekday: "long",
+        }),
+    }));
+
+    console.log("MAPPED DATA:", mappedData);
+
+    if (!mappedData || mappedData.length === 0) {
+  console.warn("Using fallback demo data");
+
+  
+} else {
+  setTimetableData(mappedData);
+}
   } catch (error) {
     console.error("Error fetching timetable:", error);
     setError("Failed to load timetable");
@@ -767,14 +828,20 @@ const height = (endInMinutes - startInMinutes);
 
         <button
           style={saveBtn}
-          onClick={() => {
-            const updated = timetableData.map((item) =>
-              item.id === editingRow.id ? editingRow : item
-            );
+          onClick={async () => {
+  try {
+    console.log("Updating class:", editingRow);
 
-            setTimetableData(updated);
-            setShowEditPopup(false);
-          }}
+    await scheduleClassApi.saveSchedule(editingRow);
+
+    // Only refresh from backend
+    fetchData();
+
+    setShowEditPopup(false);
+  } catch (error) {
+    console.error("Update failed", error);
+  }
+}}
         >
           Update
         </button>

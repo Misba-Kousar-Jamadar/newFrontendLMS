@@ -71,20 +71,20 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error marking attendance:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const newRecords = attendanceData.map(record => ({
         ...record,
         id: generateId(),
         markedAt: new Date().toISOString()
       }));
-      
+
       const updatedData = [...attendanceRecords, ...newRecords];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-      
+
       toast.success("Attendance saved locally (Offline)");
       return { success: true, data: newRecords, isOffline: true };
     }
@@ -97,15 +97,15 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error fetching attendance:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const filteredRecords = attendanceRecords.filter(
         (record: AttendanceRecord) => record.courseId === courseId && record.date === date
       );
-      
+
       return { success: true, data: filteredRecords, isOffline: true };
     }
   },
@@ -119,16 +119,16 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error fetching attendance summary:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const courseRecords = attendanceRecords.filter(
-        (record: AttendanceRecord) => record.courseId === courseId && 
-        record.date >= startDate && record.date <= endDate
+        (record: AttendanceRecord) => record.courseId === courseId &&
+          record.date >= startDate && record.date <= endDate
       );
-      
+
       // Calculate summary
       const summary: AttendanceSummary = {
         courseId,
@@ -138,11 +138,11 @@ export const attendanceApi = {
         absent: courseRecords.filter((r: AttendanceRecord) => r.status === 'absent').length,
         late: courseRecords.filter((r: AttendanceRecord) => r.status === 'late').length,
         excused: courseRecords.filter((r: AttendanceRecord) => r.status === 'excused').length,
-        attendanceRate: courseRecords.length > 0 
-          ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100 
+        attendanceRate: courseRecords.length > 0
+          ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100
           : 0
       };
-      
+
       return { success: true, data: summary, isOffline: true };
     }
   },
@@ -150,23 +150,23 @@ export const attendanceApi = {
   // Get student attendance statistics
   getStudentAttendanceStats: async (studentId: string, courseId?: string) => {
     try {
-      const url = courseId 
+      const url = courseId
         ? `/api/v1/attendance/student/${studentId}/course/${courseId}`
         : `/api/v1/attendance/student/${studentId}`;
-      
+
       const response = await axiosInstance.get(url);
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error fetching student stats:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const studentRecords = courseId
         ? attendanceRecords.filter((r: AttendanceRecord) => r.studentId === studentId && r.courseId === courseId)
         : attendanceRecords.filter((r: AttendanceRecord) => r.studentId === studentId);
-      
+
       const stats: AttendanceStats = {
         studentId,
         totalClasses: studentRecords.length,
@@ -178,7 +178,7 @@ export const attendanceApi = {
           ? (studentRecords.filter((r: AttendanceRecord) => r.status === 'present').length / studentRecords.length) * 100
           : 0
       };
-      
+
       return { success: true, data: stats, isOffline: true };
     }
   },
@@ -191,17 +191,17 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error updating attendance:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const updatedRecords = attendanceRecords.map((record: AttendanceRecord) =>
         record.id === id ? { ...record, ...updates } : record
       );
-      
+
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecords));
-      
+
       toast.success("Attendance updated locally (Offline)");
       return { success: true, data: { id, ...updates }, isOffline: true };
     }
@@ -215,14 +215,14 @@ export const attendanceApi = {
       return { success: true };
     } catch (error: any) {
       console.error('Error deleting attendance:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const filteredRecords = attendanceRecords.filter((record: AttendanceRecord) => record.id !== id);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filteredRecords));
-      
+
       toast.success("Attendance deleted locally (Offline)");
       return { success: true, isOffline: true };
     }
@@ -237,16 +237,16 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error generating attendance report:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const courseRecords = attendanceRecords.filter(
-        (record: AttendanceRecord) => record.courseId === courseId && 
-        record.date >= startDate && record.date <= endDate
+        (record: AttendanceRecord) => record.courseId === courseId &&
+          record.date >= startDate && record.date <= endDate
       );
-      
+
       // Generate report data
       const reportData = {
         courseId,
@@ -254,8 +254,8 @@ export const attendanceApi = {
         summary: {
           totalClasses: courseRecords.length,
           uniqueStudents: Array.from(new Set(courseRecords.map((r: AttendanceRecord) => r.studentId))).length,
-          averageAttendance: courseRecords.length > 0 
-            ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100 
+          averageAttendance: courseRecords.length > 0
+            ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100
             : 0
         },
         dailyBreakdown: courseRecords.reduce((acc: Record<string, any>, record: AttendanceRecord) => {
@@ -266,11 +266,11 @@ export const attendanceApi = {
           return acc;
         }, {} as Record<string, any>)
       };
-      
+
       return { success: true, data: reportData, isOffline: true };
     }
   },
-  
+
   // Save attendance with state (draft/enabled/finalized)
   saveAttendance: async (attendanceData: {
     courseId: string;
@@ -284,20 +284,20 @@ export const attendanceApi = {
       return { success: true, data: response.data };
     } catch (error: any) {
       console.error('Error saving attendance:', error);
-      
+
       // Fallback to localStorage
       const existingData = localStorage.getItem(STORAGE_KEY);
       const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-      
+
       const newRecords = attendanceData.records.map((record: any) => ({
         ...record,
         id: generateId(),
         markedAt: new Date().toISOString()
       }));
-      
+
       const updatedData = [...attendanceRecords, ...newRecords];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-      
+
       toast.success("Attendance saved locally (Offline)");
       return { success: true, data: newRecords, isOffline: true };
     }
@@ -314,7 +314,7 @@ export const attendanceApi = {
         params: exportData,
         responseType: exportData.format === 'excel' ? 'blob' : 'json'
       });
-      
+
       if (exportData.format === 'excel') {
         // Create download link for Excel
         const blob = new Blob([response.data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -327,7 +327,7 @@ export const attendanceApi = {
         document.body.removeChild(link);
         window.URL.revokeObjectURL(url);
       }
-      
+
       toast.success("Attendance exported successfully!");
       return { success: true, data: response.data };
     } catch (error: any) {

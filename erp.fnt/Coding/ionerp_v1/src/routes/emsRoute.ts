@@ -104,8 +104,7 @@ import TimetableListPage from "../pages/ems/configuration/timetable/timetableLis
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
-import CurriculumManagementPage from "../pages/CurriculumManagement/CurriculumManagementPage";
-import AttendanceManagementPage from "../pages/AttendanceManagement/AttendanceManagementPage";
+import SimpleAttendancePage from "../pages/ems/simpleAttendance/SimpleAttendancePage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -262,16 +261,10 @@ export const EMSROUTE = [
         element: ManageAssignmentPage,
       },
       {
-        name: "Curriculum Management",
-        href: "curriculum-management",
+        name: "Simple Attendance",
+        href: "simple-attendance",
         roles: [],
-        element: CurriculumManagementPage,
-      },
-      {
-        name: "Attendance Management",
-        href: "attendance-management",
-        roles: [],
-        element: AttendanceManagementPage,
+        element: SimpleAttendancePage,
       },
     ],
   },

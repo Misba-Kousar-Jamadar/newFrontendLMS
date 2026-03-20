@@ -19,6 +19,7 @@ interface AttendanceRecord {
   courseId: string;
   courseName: string;
   section: string;
+  session: string;
   totalStudents: number;
   presentCount: number;
   absentCount: number;
@@ -40,6 +41,9 @@ interface MarkAttendanceRequest {
   courseId: string;
   date: string;
   section: string;
+  session: string;
+  curriculum?: string;
+  term?: string;
   students: Array<{
     studentId: string;
     present: boolean;
@@ -52,6 +56,7 @@ interface AttendanceFilters {
   date?: string;
   courseId?: string;
   section?: string;
+  session?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -65,6 +70,7 @@ export const attendanceApi = {
       if (filters?.date) params.append('date', filters.date);
       if (filters?.courseId) params.append('courseId', filters.courseId);
       if (filters?.section) params.append('section', filters.section);
+      if (filters?.session) params.append('session', filters.session);
       if (filters?.startDate) params.append('startDate', filters.startDate);
       if (filters?.endDate) params.append('endDate', filters.endDate);
 
@@ -95,6 +101,9 @@ export const attendanceApi = {
       }
       if (filters?.section) {
         filteredRecords = filteredRecords.filter((record: any) => record.section === filters.section);
+      }
+      if (filters?.session) {
+        filteredRecords = filteredRecords.filter((record: any) => record.session === filters.session);
       }
       
       toast.warning(`${errorMessage} - Using offline data instead!`);
@@ -167,6 +176,7 @@ export const attendanceApi = {
         courseId: attendanceData.courseId,
         date: attendanceData.date,
         section: attendanceData.section,
+        session: attendanceData.session,
         markedAt: new Date().toISOString(),
         markedBy: 'Current User',
         students: attendanceData.students,
@@ -399,6 +409,7 @@ export const attendanceApi = {
     date: string;
     courseId: string;
     section: string;
+    session: string;
     studentIds: string[];
     status: 'present' | 'absent' | 'late';
   }) => {

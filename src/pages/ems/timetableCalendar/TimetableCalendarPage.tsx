@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Copy, RotateCcw, Trash2, Calendar as CalendarIcon, Check, X, AlertTriangle, Loader2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Copy, RotateCcw, Trash2, Calendar as CalendarIcon, Check, X, AlertTriangle, Loader2, ClipboardCheck } from "lucide-react";
 import { toast } from "react-toastify";
 import api from "../../../utils/api";
 import { timetableApi } from "../../../api/timetableApi";
@@ -9,6 +10,7 @@ import { getCourseNameById, getSectionNameById, getTopicNameById } from "../../.
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LessonSlot {
     id: number;
+    courseId: string;
     subject: string;
     instructor: string;
     room: string;
@@ -45,44 +47,45 @@ const SLOT_COLORS: Record<string, string> = {
 // ─── Demo Timetable Data ──────────────────────────────────────────────────────
 const DEMO_TIMETABLE: Record<string, Record<number, LessonSlot>> = {
     Monday: {
-        1: { id: 1, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 2, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "09:30 – 10:30", type: "lecture" },
-        4: { id: 3, subject: "DBMS Lab", instructor: "Dr. Priya N", room: "Lab-3", time: "11:30 – 12:30", type: "lab" },
-        5: { id: 4, subject: "OS Tutorial", instructor: "Prof. Mohan R", room: "CS-104", time: "01:30 – 02:30", type: "tutorial" },
+        1: { id: 1, courseId: "CS201", subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 2, courseId: "CS202", subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "09:30 – 10:30", type: "lecture" },
+        4: { id: 3, courseId: "CS203L", subject: "DBMS Lab", instructor: "Dr. Priya N", room: "Lab-3", time: "11:30 – 12:30", type: "lab" },
+        5: { id: 4, courseId: "CS204T", subject: "OS Tutorial", instructor: "Prof. Mohan R", room: "CS-104", time: "01:30 – 02:30", type: "tutorial" },
     },
     Tuesday: {
-        1: { id: 5, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
-        3: { id: 6, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
-        5: { id: 7, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "01:30 – 02:30", type: "lab" },
-        6: { id: 8, subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "02:30 – 03:30", type: "lab" },
+        1: { id: 5, courseId: "CS204", subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
+        3: { id: 6, courseId: "CS205", subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
+        5: { id: 7, courseId: "CS206L", subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "01:30 – 02:30", type: "lab" },
+        6: { id: 8, courseId: "CS206L", subject: "Networks Lab", instructor: "Prof. Anjali S", room: "Lab-1", time: "02:30 – 03:30", type: "lab" },
     },
     Wednesday: {
-        2: { id: 9, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
-        3: { id: 10, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "10:30 – 11:30", type: "lecture" },
-        6: { id: 11, subject: "DS Tutorial", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "02:30 – 03:30", type: "tutorial" },
-        7: { id: 12, subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "03:30 – 04:30", type: "lecture" },
+        2: { id: 9, courseId: "CS201", subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
+        3: { id: 10, courseId: "CS207", subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "10:30 – 11:30", type: "lecture" },
+        6: { id: 11, courseId: "CS201T", subject: "DS Tutorial", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "02:30 – 03:30", type: "tutorial" },
+        7: { id: 12, courseId: "CS205", subject: "Web Technologies", instructor: "Harish Metagudd", room: "CS-102", time: "03:30 – 04:30", type: "lecture" },
     },
     Thursday: {
-        1: { id: 13, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 14, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "09:30 – 10:30", type: "lecture" },
-        4: { id: 15, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "11:30 – 12:30", type: "lab" },
-        5: { id: 16, subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "01:30 – 02:30", type: "lab" },
+        1: { id: 13, courseId: "CS202", subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 14, courseId: "CS204", subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "09:30 – 10:30", type: "lecture" },
+        4: { id: 15, courseId: "CS201L", subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "11:30 – 12:30", type: "lab" },
+        5: { id: 16, courseId: "CS201L", subject: "Data Structures Lab", instructor: "Dr. Ravi Kumar", room: "Lab-2", time: "01:30 – 02:30", type: "lab" },
     },
     Friday: {
-        1: { id: 17, subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "08:30 – 09:30", type: "lecture" },
-        3: { id: 18, subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
-        5: { id: 19, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "01:30 – 02:30", type: "lab" },
-        6: { id: 20, subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "02:30 – 03:30", type: "lab" },
-        7: { id: 21, subject: "DBMS Tutorial", instructor: "Dr. Priya N", room: "CS-105", time: "03:30 – 04:30", type: "tutorial" },
+        1: { id: 17, courseId: "CS207", subject: "DBMS", instructor: "Dr. Priya N", room: "CS-105", time: "08:30 – 09:30", type: "lecture" },
+        3: { id: 18, courseId: "CS202", subject: "Computer Networks", instructor: "Prof. Anjali S", room: "CS-102", time: "10:30 – 11:30", type: "lecture" },
+        5: { id: 19, courseId: "CS208L", subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "01:30 – 02:30", type: "lab" },
+        6: { id: 20, courseId: "CS208L", subject: "Web Technologies Lab", instructor: "Harish Metagudd", room: "Lab-4", time: "02:30 – 03:30", type: "lab" },
+        7: { id: 21, courseId: "CS207T", subject: "DBMS Tutorial", instructor: "Dr. Priya N", room: "CS-105", time: "03:30 – 04:30", type: "tutorial" },
     },
     Saturday: {
-        1: { id: 22, subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
-        2: { id: 23, subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
+        1: { id: 22, courseId: "CS204", subject: "Operating Systems", instructor: "Prof. Mohan R", room: "CS-103", time: "08:30 – 09:30", type: "lecture" },
+        2: { id: 23, courseId: "CS201", subject: "Data Structures", instructor: "Dr. Ravi Kumar", room: "CS-101", time: "09:30 – 10:30", type: "lecture" },
     },
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 const TimetableCalendarPage: React.FC = () => {
+    const navigate = useNavigate();
     const [selectedSlot, setSelectedSlot] = useState<LessonSlot | null>(null);
     const [selectedDay, setSelectedDay] = useState<string>("");
     const [filters, setFilters] = useState({ department: "CSE", semester: "5", section: "A", batch: "2023-27" });
@@ -238,11 +241,12 @@ const TimetableCalendarPage: React.FC = () => {
             const cls = dayClasses[0];
             return {
                 id: cls.id,
+                courseId: cls.id.toString(),
                 subject: cls.course,
                 instructor: "Assigned Instructor",
                 room: cls.location || "TBD",
                 time: cls.time,
-                type: cls.courseType?.toLowerCase() === "theory" ? "lecture" : "lab"
+                type: (cls.courseType?.toLowerCase() === "theory" ? "lecture" : "lab") as "lecture" | "lab"
             };
         }
 
@@ -462,7 +466,24 @@ const TimetableCalendarPage: React.FC = () => {
                                 ))}
                             </div>
                         </div>
-                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
+                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-between gap-3">
+                            <button 
+                                onClick={() => {
+                                    const params = new URLSearchParams({
+                                        curriculum: filters.batch || 'B. E in BT 2020-2024',
+                                        term: filters.semester + ' - Semester',
+                                        courseId: selectedSlot.courseId,
+                                        section: filters.section,
+                                        date: new Date().toISOString().split('T')[0],
+                                        session: selectedSlot.time.replace(' – ', ' - ')
+                                    });
+                                    navigate(`/attendance-management?${params.toString()}`);
+                                }}
+                                className="flex-1 px-4 py-2 bg-blue-600 text-white text-sm font-bold rounded hover:bg-blue-700 flex items-center justify-center gap-2 shadow-sm"
+                            >
+                                <ClipboardCheck className="w-4 h-4" />
+                                Mark Attendance
+                            </button>
                             <button onClick={closeModal} className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100">Close</button>
                         </div>
                     </div>

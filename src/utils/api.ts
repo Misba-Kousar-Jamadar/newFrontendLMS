@@ -8,7 +8,7 @@ const AUTH_COOKIE_ORG_KEY = "auth_org_state";
 const axiosInstance = axios.create({
   baseURL: process.env.REACT_APP_API_URL,
   timeout: 10000,
-  withCredentials: true,
+  withCredentials: false,
   headers: {
     "Content-Type": "application/json",
   },

@@ -203,25 +203,24 @@ export const timetableApi = {
     }
   },
 
-  // Get scheduled classes (for timetable)
-  getScheduledClasses: async () => {
+  // Get scheduled classes (for timetable) with filters
+  getScheduledClasses: async (courseCode: string, classDate: string, section?: string) => {
     try {
-      const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes");
+      const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes", {
+        params: {
+          course_code: courseCode,
+          class_date: classDate,
+          section: section
+        }
+      });
       return response.data;
     } catch (error: any) {
       console.error("Backend API error:", error);
       
       const errorMessage = error?.response?.data?.message || error?.message || "Failed to load scheduled classes";
-      toast.error(errorMessage);
+      // toast.error(errorMessage); // Don't toast here to avoid spamming
       
-      // Fallback to localStorage
-      const STORAGE_KEY = "scheduled_classes";
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const scheduledClasses = existingData ? JSON.parse(existingData) : [];
-      
-      toast.warning(`${errorMessage} - Using offline data instead!`);
-      
-      return { data: scheduledClasses };
+      return [];
     }
   }
 };

@@ -1,6 +1,7 @@
-import axiosInstance from "../utils/api";
-import { toast } from "react-toastify";
+import axiosInstance from '../utils/api';
+import { toast } from 'react-toastify';
 
+// ─── Exported Types (used by AttendanceManager, AttendanceReports, etc.) ───────
 export interface AttendanceRecord {
   id: string;
   studentId: string;
@@ -8,332 +9,339 @@ export interface AttendanceRecord {
   date: string;
   status: 'present' | 'absent' | 'late' | 'excused';
   checkInTime?: string;
-  checkOutTime?: string;
-  notes?: string;
   markedBy: string;
-  markedAt: string;
+  markedAt?: string;
+  notes?: string;
+  absentReason?: string;
+  section?: string;
+  session?: string;
 }
 
 export interface AttendanceSummary {
   courseId?: string;
-  date: string;
+  date?: string;
   totalStudents: number;
+  // short names used by EnhancedAttendanceManager
   present: number;
   absent: number;
   late: number;
   excused: number;
-  attendanceRate?: number;
+  // long names used by AttendanceManager API response
+  presentCount?: number;
+  absentCount?: number;
+  lateCount?: number;
+  excusedCount?: number;
+  attendancePercentage?: number;
 }
 
 export interface AttendanceStats {
-  studentId: string;
+  averageAttendance: number;
   totalClasses: number;
+  lateArrivals: number;
+  absenceRate: number;
   presentCount: number;
   absentCount: number;
   lateCount: number;
-  excusedCount: number;
-  attendancePercentage: number;
 }
 
-const STORAGE_KEY = "attendance_data";
+export interface AttendanceFilters {
+  date?: string;
+  courseId?: string;
+  section?: string;
+  session?: string;
+  startDate?: string;
+  endDate?: string;
+}
 
-const generateId = () => Date.now().toString();
+// ──────────────────── New page request type ────────────────────────────────
+export interface MarkAttendanceRequest {
+  courseId: string;
+  date: string;
+  section: string;
+  session: string;
+  curriculum?: string;
+  term?: string;
+  students: Array<{
+    studentId: string;
+    present: boolean;
+    late: boolean;
+    absentReason?: string;
+  }>;
+}
 
-const getMockAttendance = (): AttendanceRecord[] => [
-  {
-    id: '1',
-    studentId: '1',
-    courseId: 'CS201',
-    date: '2024-03-15',
-    status: 'present',
-    checkInTime: '09:00',
-    checkOutTime: '10:30',
-    markedBy: 'teacher1',
-    markedAt: '2024-03-15T09:05:00Z'
-  },
-  {
-    id: '2',
-    studentId: '2',
-    courseId: 'CS201',
-    date: '2024-03-15',
-    status: 'absent',
-    markedBy: 'teacher1',
-    markedAt: '2024-03-15T09:05:00Z'
-  }
-];
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const saveToLocalStorage = (key: string, data: any) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch (_) { /* ignore quota errors */ }
+};
 
+const readFromLocalStorage = <T>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (_) { return fallback; }
+};
+
+// ─── Attendance API ────────────────────────────────────────────────────────────
 export const attendanceApi = {
-  // Mark attendance for multiple students
-  markAttendance: async (attendanceData: Omit<AttendanceRecord, 'id' | 'markedAt'>[]) => {
+
+  // Get attendance records (with filters)
+  getAttendanceRecords: async (filters?: AttendanceFilters) => {
     try {
-      const response = await axiosInstance.post("/api/v1/attendance/mark", attendanceData);
-      toast.success("Attendance marked successfully!");
-      return { success: true, data: response.data };
+      const params = new URLSearchParams();
+      if (filters?.date) params.append('date', filters.date);
+      if (filters?.courseId) params.append('courseId', filters.courseId);
+      if (filters?.section) params.append('section', filters.section);
+      if (filters?.session) params.append('session', filters.session);
+      if (filters?.startDate) params.append('startDate', filters.startDate);
+      if (filters?.endDate) params.append('endDate', filters.endDate);
+      const response = await axiosInstance.get(`/api/v1/attendance/records?${params.toString()}`);
+      return { success: true, data: response.data, message: 'Loaded' };
     } catch (error: any) {
-      console.error('Error marking attendance:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const newRecords = attendanceData.map(record => ({
-        ...record,
-        id: generateId(),
-        markedAt: new Date().toISOString()
-      }));
-
-      const updatedData = [...attendanceRecords, ...newRecords];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-
-      toast.success("Attendance saved locally (Offline)");
-      return { success: true, data: newRecords, isOffline: true };
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load records";
+      toast.error(errorMessage);
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      return { success: true, data: records, message: 'Using offline data' };
     }
   },
 
-  // Get attendance by course and date
+  // Get attendance records by course and date (used by AttendanceManager)
   getAttendanceByCourseDate: async (courseId: string, date: string) => {
     try {
-      const response = await axiosInstance.get(`/api/v1/attendance/course/${courseId}/date/${date}`);
-      return { success: true, data: response.data };
-    } catch (error: any) {
-      console.error('Error fetching attendance:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const filteredRecords = attendanceRecords.filter(
-        (record: AttendanceRecord) => record.courseId === courseId && record.date === date
+      const response = await axiosInstance.get(
+        `/api/v1/attendance/records?courseId=${courseId}&date=${date}`
       );
-
-      return { success: true, data: filteredRecords, isOffline: true };
+      return { success: true, data: response.data as AttendanceRecord[] };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load attendance";
+      toast.error(errorMessage);
+      const all = readFromLocalStorage<any[]>('attendance_records', []);
+      const filtered = all.filter((r: any) => r.courseId === courseId && r.date === date);
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { success: true, data: filtered as AttendanceRecord[] };
     }
   },
 
-  // Get attendance summary for a course
-  getAttendanceSummary: async (courseId: string, startDate: string, endDate: string) => {
+  // Get students for a course and section
+  getStudentsForCourse: async (courseId: string, section: string) => {
     try {
-      const response = await axiosInstance.get(`/api/v1/attendance/summary/${courseId}`, {
-        params: { startDate, endDate }
-      });
-      return { success: true, data: response.data };
+      const response = await axiosInstance.get(`/api/v1/attendance/students/${courseId}/${section}`);
+      return { success: true, data: response.data, message: 'Students loaded' };
     } catch (error: any) {
-      console.error('Error fetching attendance summary:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load students";
+      toast.error(errorMessage);
+      // Fallback mock students
+      const mockStudents = [
+        { id: '1', rollNumber: `${section}001`, name: 'John Doe', email: 'john@example.com', section },
+        { id: '2', rollNumber: `${section}002`, name: 'Jane Smith', email: 'jane@example.com', section },
+        { id: '3', rollNumber: `${section}003`, name: 'Mike Johnson', email: 'mike@example.com', section },
+        { id: '4', rollNumber: `${section}004`, name: 'Sarah Williams', email: 'sarah@example.com', section },
+        { id: '5', rollNumber: `${section}005`, name: 'Tom Brown', email: 'tom@example.com', section },
+      ];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { success: true, data: mockStudents, message: 'Using offline data' };
+    }
+  },
 
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const courseRecords = attendanceRecords.filter(
-        (record: AttendanceRecord) => record.courseId === courseId &&
-          record.date >= startDate && record.date <= endDate
-      );
-
-      // Calculate summary
-      const summary: AttendanceSummary = {
-        courseId,
-        date: endDate,
-        totalStudents: courseRecords.length,
-        present: courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length,
-        absent: courseRecords.filter((r: AttendanceRecord) => r.status === 'absent').length,
-        late: courseRecords.filter((r: AttendanceRecord) => r.status === 'late').length,
-        excused: courseRecords.filter((r: AttendanceRecord) => r.status === 'excused').length,
-        attendanceRate: courseRecords.length > 0
-          ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100
-          : 0
+  // Mark attendance — accepts EITHER:
+  //   (a) MarkAttendanceRequest object  (new AttendanceManagementPage)
+  //   (b) Array of AttendanceRecord-like objects  (old AttendanceManager)
+  markAttendance: async (attendanceData: MarkAttendanceRequest | any[]): Promise<any> => {
+    try {
+      const response = await axiosInstance.post('/api/v1/attendance/mark', attendanceData);
+      toast.success("Attendance marked successfully!");
+      return { success: true, data: response.data, message: 'Attendance marked successfully' };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to mark attendance";
+      toast.error(errorMessage);
+      // Persist offline
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      const newRecord = {
+        id: Date.now().toString(),
+        ...(Array.isArray(attendanceData) ? { students: attendanceData } : attendanceData),
+        markedAt: new Date().toISOString(),
       };
-
-      return { success: true, data: summary, isOffline: true };
+      records.push(newRecord);
+      saveToLocalStorage('attendance_records', records);
+      toast.warning(`${errorMessage} - Saved locally instead!`);
+      return { success: true, data: newRecord, message: 'Saved locally' };
     }
   },
 
-  // Get student attendance statistics
-  getStudentAttendanceStats: async (studentId: string, courseId?: string) => {
+  // Save attendance (used by EnhancedAttendanceManager)
+  saveAttendance: async (data: { courseId: string; date: string; records: any[]; [key: string]: any }): Promise<any> => {
     try {
-      const url = courseId
-        ? `/api/v1/attendance/student/${studentId}/course/${courseId}`
-        : `/api/v1/attendance/student/${studentId}`;
-
-      const response = await axiosInstance.get(url);
-      return { success: true, data: response.data };
-    } catch (error: any) {
-      console.error('Error fetching student stats:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const studentRecords = courseId
-        ? attendanceRecords.filter((r: AttendanceRecord) => r.studentId === studentId && r.courseId === courseId)
-        : attendanceRecords.filter((r: AttendanceRecord) => r.studentId === studentId);
-
-      const stats: AttendanceStats = {
-        studentId,
-        totalClasses: studentRecords.length,
-        presentCount: studentRecords.filter((r: AttendanceRecord) => r.status === 'present').length,
-        absentCount: studentRecords.filter((r: AttendanceRecord) => r.status === 'absent').length,
-        lateCount: studentRecords.filter((r: AttendanceRecord) => r.status === 'late').length,
-        excusedCount: studentRecords.filter((r: AttendanceRecord) => r.status === 'excused').length,
-        attendancePercentage: studentRecords.length > 0
-          ? (studentRecords.filter((r: AttendanceRecord) => r.status === 'present').length / studentRecords.length) * 100
-          : 0
-      };
-
-      return { success: true, data: stats, isOffline: true };
-    }
-  },
-
-  // Update attendance record
-  updateAttendance: async (id: string, updates: Partial<AttendanceRecord>) => {
-    try {
-      const response = await axiosInstance.put(`/api/v1/attendance/${id}`, updates);
-      toast.success("Attendance updated successfully!");
-      return { success: true, data: response.data };
-    } catch (error: any) {
-      console.error('Error updating attendance:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const updatedRecords = attendanceRecords.map((record: AttendanceRecord) =>
-        record.id === id ? { ...record, ...updates } : record
-      );
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecords));
-
-      toast.success("Attendance updated locally (Offline)");
-      return { success: true, data: { id, ...updates }, isOffline: true };
-    }
-  },
-
-  // Delete attendance record
-  deleteAttendance: async (id: string) => {
-    try {
-      await axiosInstance.delete(`/api/v1/attendance/${id}`);
-      toast.success("Attendance deleted successfully!");
-      return { success: true };
-    } catch (error: any) {
-      console.error('Error deleting attendance:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const filteredRecords = attendanceRecords.filter((record: AttendanceRecord) => record.id !== id);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filteredRecords));
-
-      toast.success("Attendance deleted locally (Offline)");
-      return { success: true, isOffline: true };
-    }
-  },
-
-  // Get attendance report
-  getAttendanceReport: async (courseId: string, startDate: string, endDate: string) => {
-    try {
-      const response = await axiosInstance.get(`/api/v1/attendance/report/${courseId}`, {
-        params: { startDate, endDate }
-      });
-      return { success: true, data: response.data };
-    } catch (error: any) {
-      console.error('Error generating attendance report:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const courseRecords = attendanceRecords.filter(
-        (record: AttendanceRecord) => record.courseId === courseId &&
-          record.date >= startDate && record.date <= endDate
-      );
-
-      // Generate report data
-      const reportData = {
-        courseId,
-        period: { startDate, endDate },
-        summary: {
-          totalClasses: courseRecords.length,
-          uniqueStudents: Array.from(new Set(courseRecords.map((r: AttendanceRecord) => r.studentId))).length,
-          averageAttendance: courseRecords.length > 0
-            ? (courseRecords.filter((r: AttendanceRecord) => r.status === 'present').length / courseRecords.length) * 100
-            : 0
-        },
-        dailyBreakdown: courseRecords.reduce((acc: Record<string, any>, record: AttendanceRecord) => {
-          if (!acc[record.date]) {
-            acc[record.date] = { present: 0, absent: 0, late: 0, excused: 0 };
-          }
-          acc[record.date][record.status]++;
-          return acc;
-        }, {} as Record<string, any>)
-      };
-
-      return { success: true, data: reportData, isOffline: true };
-    }
-  },
-
-  // Save attendance with state (draft/enabled/finalized)
-  saveAttendance: async (attendanceData: {
-    courseId: string;
-    date: string;
-    records: any[];
-    state: 'draft' | 'enabled' | 'finalized';
-  }) => {
-    try {
-      const response = await axiosInstance.post("/api/v1/attendance/save", attendanceData);
+      const response = await axiosInstance.post('/api/v1/attendance/save', data);
       toast.success("Attendance saved successfully!");
       return { success: true, data: response.data };
     } catch (error: any) {
-      console.error('Error saving attendance:', error);
-
-      // Fallback to localStorage
-      const existingData = localStorage.getItem(STORAGE_KEY);
-      const attendanceRecords = existingData ? JSON.parse(existingData) : getMockAttendance();
-
-      const newRecords = attendanceData.records.map((record: any) => ({
-        ...record,
-        id: generateId(),
-        markedAt: new Date().toISOString()
-      }));
-
-      const updatedData = [...attendanceRecords, ...newRecords];
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-
-      toast.success("Attendance saved locally (Offline)");
-      return { success: true, data: newRecords, isOffline: true };
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to save attendance";
+      toast.error(errorMessage);
+      // Persist offline
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      const newRecord = { id: Date.now().toString(), ...data, savedAt: new Date().toISOString() };
+      records.push(newRecord);
+      saveToLocalStorage('attendance_records', records);
+      toast.warning(`${errorMessage} - Saved locally instead!`);
+      return { success: true, data: newRecord, message: 'Saved locally' };
     }
   },
 
-  // Export attendance data
-  exportAttendance: async (exportData: {
-    courseId: string;
-    date?: string;
-    format: 'excel' | 'pdf' | 'csv';
-  }) => {
+  // Update an existing attendance record
+  updateAttendance: async (recordId: string, attendanceData: Partial<AttendanceRecord>): Promise<any> => {
     try {
-      const response = await axiosInstance.get(`/api/v1/attendance/export`, {
-        params: exportData,
-        responseType: exportData.format === 'excel' ? 'blob' : 'json'
-      });
-
-      if (exportData.format === 'excel') {
-        // Create download link for Excel
-        const blob = new Blob([response.data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `attendance_${exportData.courseId}_${new Date().getTime()}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
-      }
-
-      toast.success("Attendance exported successfully!");
+      const response = await axiosInstance.put(`/api/v1/attendance/${recordId}`, attendanceData);
+      toast.success("Attendance updated successfully!");
       return { success: true, data: response.data };
     } catch (error: any) {
-      console.error('Error exporting attendance:', error);
-      toast.error("Failed to export attendance");
-      return { success: false, message: 'Export failed' };
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to update attendance";
+      toast.error(errorMessage);
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      const updated = records.map((r: any) => r.id === recordId ? { ...r, ...attendanceData } : r);
+      saveToLocalStorage('attendance_records', updated);
+      toast.warning(`${errorMessage} - Updated locally instead!`);
+      return { success: true, data: { id: recordId, ...attendanceData } };
     }
-  }
+  },
+
+  // Delete an attendance record
+  deleteAttendance: async (recordId: string): Promise<any> => {
+    try {
+      const response = await axiosInstance.delete(`/api/v1/attendance/${recordId}`);
+      toast.success("Attendance deleted successfully!");
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to delete attendance";
+      toast.error(errorMessage);
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      const filtered = records.filter((r: any) => r.id !== recordId);
+      saveToLocalStorage('attendance_records', filtered);
+      toast.warning(`${errorMessage} - Deleted locally instead!`);
+      return { success: true, data: { id: recordId } };
+    }
+  },
+
+  // Get attendance report (used by AttendanceManager / AttendanceReports)
+  getAttendanceReport: async (courseId: string, startDate: string, endDate: string): Promise<any> => {
+    try {
+      const response = await axiosInstance.get(
+        `/api/v1/attendance/report?courseId=${courseId}&startDate=${startDate}&endDate=${endDate}`
+      );
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load report";
+      toast.error(errorMessage);
+      const records = readFromLocalStorage<any[]>('attendance_records', []);
+      const filtered = records.filter((r: any) =>
+        r.courseId === courseId &&
+        (!startDate || r.date >= startDate) &&
+        (!endDate || r.date <= endDate)
+      );
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { success: true, data: filtered };
+    }
+  },
+
+  // Get attendance summary for a date range (used by AttendanceManager)
+  getAttendanceSummary: async (courseId: string, startDate?: string, endDate?: string): Promise<any> => {
+    try {
+      const params = new URLSearchParams({ courseId });
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      const response = await axiosInstance.get(`/api/v1/attendance/summary?${params.toString()}`);
+      return { success: true, data: response.data as AttendanceSummary };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load summary";
+      toast.error(errorMessage);
+      const mockSummary: AttendanceSummary = {
+        courseId,
+        date: startDate || new Date().toISOString().split('T')[0],
+        totalStudents: 0,
+        present: 0, absent: 0, late: 0, excused: 0,
+        presentCount: 0, absentCount: 0, lateCount: 0,
+        excusedCount: 0, attendancePercentage: 0,
+      };
+      return { success: true, data: mockSummary };
+    }
+  },
+
+  // Export attendance to CSV/Excel
+  exportAttendance: async (filters: AttendanceFilters & { format?: string }): Promise<any> => {
+    try {
+      const response = await axiosInstance.post('/api/v1/attendance/export', filters, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data as any]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `attendance_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.success("Attendance exported successfully!");
+      return { success: true };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to export attendance";
+      toast.error(errorMessage);
+      return { success: false, message: errorMessage };
+    }
+  },
+
+  // Import attendance from uploaded file
+  importAttendance: async (file: File): Promise<any> => {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await axiosInstance.post('/api/v1/attendance/import', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      toast.success("Attendance imported successfully!");
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to import attendance";
+      toast.error(errorMessage);
+      return { success: false, message: errorMessage };
+    }
+  },
+
+  // Get attendance statistics
+  getAttendanceStatistics: async (filters?: AttendanceFilters): Promise<any> => {
+    try {
+      const params = new URLSearchParams();
+      if (filters?.startDate) params.append('startDate', filters.startDate);
+      if (filters?.endDate) params.append('endDate', filters.endDate);
+      if (filters?.courseId) params.append('courseId', filters.courseId);
+      if (filters?.section) params.append('section', filters.section);
+      const response = await axiosInstance.get(`/api/v1/attendance/statistics?${params.toString()}`);
+      return { success: true, data: response.data as AttendanceStats };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load statistics";
+      toast.error(errorMessage);
+      const mockStats: AttendanceStats = {
+        averageAttendance: 85, totalClasses: 1234, lateArrivals: 12,
+        absenceRate: 3, presentCount: 1049, absentCount: 37, lateCount: 148
+      };
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { success: true, data: mockStats };
+    }
+  },
+
+  // Bulk mark attendance
+  bulkMarkAttendance: async (data: {
+    date: string; courseId: string; section: string;
+    session: string; studentIds: string[]; status: 'present' | 'absent' | 'late';
+  }): Promise<any> => {
+    try {
+      const response = await axiosInstance.post('/api/v1/attendance/bulk-mark', data);
+      toast.success(`Students marked as ${data.status} successfully!`);
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to bulk mark attendance";
+      toast.error(errorMessage);
+      return { success: false, message: errorMessage };
+    }
+  },
 };
+
+export default attendanceApi;

@@ -1,300 +1,285 @@
 import axiosInstance from "../utils/api";
 import { toast } from "react-toastify";
 
+// ─── Exported Types ───────────────────────────────────────────────────────────
 export interface CopyDayRequest {
   sourceDate: string;
   targetDate: string;
   curriculumId?: number;
   termId?: number;
   sectionId?: number;
+  // legacy fields kept for backward compatibility
+  fromDay?: string;
+  toDay?: string;
 }
 
-export interface TimetableResponse {
-  success: boolean;
-  data?: any;
-  message?: string;
-}
+// ─── API ─────────────────────────────────────────────────────────────────────
+export const timetableApi = {
 
-export interface ApiError {
-  message: string;
-  status?: number;
-  details?: any;
-}
-
-class TimetableApi {
-  /**
-   * Copy scheduled classes from one day to another
-   */
-  async copyDay(request: CopyDayRequest): Promise<TimetableResponse> {
+  // Copy day - Copy timetable from one day to another
+  copyDay: async (data: CopyDayRequest): Promise<any> => {
     try {
-      const response = await axiosInstance.post('/api/v1/timetable/copy-day', request);
-      
-      toast.success('Classes copied successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Classes copied successfully'
-      };
+      const response = await axiosInstance.post("/api/v1/timetable/copy-day", data);
+      toast.success("Timetable copied successfully!");
+      return response.data;
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to copy classes');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to copy timetable";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Reset timetable dates for a specific timetable
-   */
-  async resetTimetableDates(semTimeTableId: number): Promise<TimetableResponse> {
+  // Reset timetable date - Clear all dates for a term
+  resetDate: async (term: number): Promise<any> => {
     try {
-      const response = await axiosInstance.patch(`/api/v1/timetable/${semTimeTableId}/reset-dates`);
-      
-      toast.success('Timetable dates reset successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Timetable dates reset successfully'
-      };
+      const response = await axiosInstance.put(`/api/v1/timetable/reset-date`, { term });
+      toast.success("Timetable dates reset successfully!");
+      return response.data;
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to reset timetable dates');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to reset timetable dates";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Delete a timetable
-   */
-  async deleteTimetable(semTimeTableId: number): Promise<TimetableResponse> {
+  // Reset timetable dates (alias used by scheduleClassApi)
+  resetTimetableDates: async (termId: number): Promise<any> => {
+    try {
+      const response = await axiosInstance.put(`/api/v1/timetable/reset-date`, { term: termId });
+      toast.success("Timetable dates reset successfully!");
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to reset timetable dates";
+      toast.error(errorMessage);
+      return { success: false, message: errorMessage };
+    }
+  },
+
+  // Delete a specific timetable by semTimeTableId
+  deleteTimetable: async (semTimeTableId: number | string): Promise<any> => {
     try {
       const response = await axiosInstance.delete(`/api/v1/timetable/${semTimeTableId}`);
-      
-      toast.success('Timetable deleted successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Timetable deleted successfully'
-      };
+      toast.success("Timetable deleted successfully!");
+      return { success: true, data: response.data };
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to delete timetable');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to delete timetable";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Get timetables list
-   */
-  async getTimetables(params?: {
-    curriculumId?: number;
-    termId?: number;
-    sectionId?: number;
-  }): Promise<TimetableResponse> {
+  // Update timetable entry (delete + create since backend has no PUT)
+  updateEntry: async (id: number, data: any): Promise<any> => {
     try {
-      const response = await axiosInstance.get('/api/v1/timetable/timetables', { params });
-      
-      return {
-        success: true,
-        data: response.data
-      };
+      await axiosInstance.delete(`/api/v1/timetable/${id}`);
+      const response = await axiosInstance.post("/api/v1/comman_function/timetable", data);
+      toast.success("Timetable entry updated successfully!");
+      return response.data;
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to fetch timetables');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to update timetable entry";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Get scheduled classes
-   */
-  async getScheduledClasses(params?: {
-    curriculumId?: number;
-    termId?: number;
-    sectionId?: number;
-    startDate?: string;
-    endDate?: string;
-  }): Promise<TimetableResponse> {
+  // Update a scheduled class
+  updateScheduledClass: async (id: number, data: any): Promise<any> => {
     try {
-      const response = await axiosInstance.get('/api/v1/timetable/scheduled-classes', { params });
-      
-      return {
-        success: true,
-        data: response.data
-      };
+      const response = await axiosInstance.put(`/api/v1/timetable/scheduled-classes/${id}`, data);
+      toast.success("Scheduled class updated successfully!");
+      return { success: true, data: response.data };
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to fetch scheduled classes');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to update scheduled class";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Update a scheduled class
-   */
-  async updateScheduledClass(classId: number, data: any): Promise<TimetableResponse> {
+  // Delete timetable entry by id
+  deleteEntry: async (id: number): Promise<any> => {
     try {
-      const response = await axiosInstance.put(`/api/v1/timetable/scheduled-classes/${classId}`, data);
-      
-      toast.success('Class updated successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Class updated successfully'
-      };
+      const response = await axiosInstance.delete(`/api/v1/timetable/${id}`);
+      toast.success("Timetable entry deleted successfully!");
+      return response.data;
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to update class');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to delete timetable entry";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Delete a scheduled class
-   */
-  async deleteScheduledClass(classId: number): Promise<TimetableResponse> {
+  // Delete a scheduled class by id
+  deleteScheduledClass: async (id: number | string): Promise<any> => {
     try {
-      const response = await axiosInstance.delete(`/api/v1/timetable/scheduled-classes/${classId}`);
-      
-      toast.success('Class deleted successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Class deleted successfully'
-      };
+      const response = await axiosInstance.delete(`/api/v1/timetable/scheduled-classes/${id}`);
+      toast.success("Scheduled class deleted successfully!");
+      return { success: true, data: response.data };
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to delete class');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to delete scheduled class";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Sync date ranges for timetable
-   */
-  async syncDateRange(semTimeTableId: number, data: {
-    startDate: string;
-    endDate: string;
-  }): Promise<TimetableResponse> {
+  // Delete timetable by term and section
+  deleteByTermSection: async (term: number, section: string): Promise<any> => {
     try {
-      const response = await axiosInstance.patch(`/api/v1/timetable/${semTimeTableId}/sync-range`, data);
-      
-      toast.success('Date range synced successfully!');
-      return {
-        success: true,
-        data: response.data,
-        message: 'Date range synced successfully'
-      };
+      const response = await axiosInstance.delete(`/api/v1/timetable`, {
+        data: { term, section }
+      } as any);
+      toast.success("Timetable cleared successfully!");
+      return response.data;
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to sync date range');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to clear timetable";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Export timetable as PDF
-   */
-  async exportTimetablePdf(params?: {
-    semTimeTableId?: number;
-    curriculumId?: number;
-    termId?: number;
-    sectionId?: number;
-  }): Promise<TimetableResponse> {
+  // Sync date range for timetable entries
+  syncDateRange: async (data: { startDate: string; endDate: string; [key: string]: any }): Promise<any> => {
     try {
-      const response = await axiosInstance.get('/api/v1/comman_function/timetable/export-pdf', {
-        params,
-        responseType: 'blob'
+      const response = await axiosInstance.post("/api/v1/timetable/sync-date-range", data);
+      toast.success("Date range synced successfully!");
+      return { success: true, data: response.data };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to sync date range";
+      toast.error(errorMessage);
+      return { success: false, message: errorMessage };
+    }
+  },
+
+  // Export timetable as PDF
+  exportTimetablePdf: async (data: any): Promise<any> => {
+    try {
+      const response = await axiosInstance.post("/api/v1/timetable/export-pdf", data, {
+        responseType: "blob"
       });
-      
-      // Create download link
-      const blob = new Blob([response.data as BlobPart], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const url = window.URL.createObjectURL(new Blob([response.data as any]));
+      const link = document.createElement("a");
       link.href = url;
-      link.download = `timetable_${new Date().getTime()}.pdf`;
+      link.setAttribute("download", `timetable_${new Date().toISOString().split("T")[0]}.pdf`);
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      
-      toast.success('Timetable exported successfully!');
-      return {
-        success: true,
-        message: 'Timetable exported successfully'
-      };
+      link.remove();
+      toast.success("Timetable exported successfully!");
+      return { success: true };
     } catch (error: any) {
-      const errorMessage = this.handleError(error, 'Failed to export timetable');
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to export timetable PDF";
       toast.error(errorMessage);
-      return {
-        success: false,
-        message: errorMessage
-      };
+      return { success: false, message: errorMessage };
     }
-  }
+  },
 
-  /**
-   * Handle API errors and return appropriate error messages
-   */
-  private handleError(error: any, defaultMessage: string): string {
-    if (error.response) {
-      // Server responded with error status
-      const { status, data } = error.response;
-      
-      switch (status) {
-        case 400:
-          return data?.message || data?.detail || 'Bad request. Please check your input.';
-        case 401:
-          return 'Authentication required. Please login again.';
-        case 403:
-          return 'You do not have permission to perform this action.';
-        case 404:
-          return 'The requested resource was not found.';
-        case 409:
-          return data?.message || data?.detail || 'Conflict with existing data.';
-        case 422:
-          // Validation errors
-          if (data?.detail && Array.isArray(data.detail)) {
-            return data.detail.map((err: any) => err.msg || err.message).join(', ');
-          }
-          return data?.message || data?.detail || 'Validation error.';
-        case 500:
-          return 'Server error. Please try again later.';
-        default:
-          return data?.message || data?.detail || defaultMessage;
+  // Get all timetable entries
+  getAll: async (): Promise<any> => {
+    try {
+      const response = await axiosInstance.get("/api/v1/comman_function/timetable");
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load timetable";
+      toast.error(errorMessage);
+      const STORAGE_KEY = "timetable_entries";
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const timetableData = existingData ? JSON.parse(existingData) : [];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { data: timetableData };
+    }
+  },
+
+  // Get curriculums
+  getCurriculums: async (): Promise<any> => {
+    try {
+      const response = await axiosInstance.get("/api/v1/timetable/curriculums");
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load curriculums";
+      toast.error(errorMessage);
+      const STORAGE_KEY = "curriculums";
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const curriculums = existingData ? JSON.parse(existingData) : [];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { data: curriculums };
+    }
+  },
+
+  // Get terms by curriculum
+  getTermsByCurriculum: async (crclmId: number): Promise<any> => {
+    try {
+      const response = await axiosInstance.get(`/api/v1/timetable/curriculums/${crclmId}/terms`);
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load terms";
+      toast.error(errorMessage);
+      const STORAGE_KEY = "curriculum_terms";
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const terms = existingData ? JSON.parse(existingData) : [];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { data: terms };
+    }
+  },
+
+  // Get sections by curriculum and term
+  getSectionsByCurriculumTerm: async (crclmId: number, termName: string): Promise<any> => {
+    try {
+      const response = await axiosInstance.get(`/api/v1/timetable/curriculums/${crclmId}/terms/${termName}/sections`);
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load sections";
+      toast.error(errorMessage);
+      const STORAGE_KEY = "curriculum_term_sections";
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const sections = existingData ? JSON.parse(existingData) : [];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { data: sections };
+    }
+  },
+
+  // Get all timetables (with optional filters)
+  getTimetables: async (term?: string, section?: string): Promise<any> => {
+    try {
+      const params: any = {};
+      if (term) params.term = term;
+      if (section) params.section = section;
+      const response = await axiosInstance.get("/api/v1/timetable/timetables", { params });
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load timetables";
+      toast.error(errorMessage);
+      const STORAGE_KEY = "all_timetables";
+      const existingData = localStorage.getItem(STORAGE_KEY);
+      const timetables = existingData ? JSON.parse(existingData) : [];
+      toast.warning(`${errorMessage} - Using offline data instead!`);
+      return { success: false, data: timetables };
+    }
+  },
+
+  // Get scheduled classes — flexible params; always returns { success, data }
+  getScheduledClasses: async (
+    courseCodeOrParams?: string | Record<string, any>,
+    classDate?: string,
+    section?: string
+  ): Promise<{ success: boolean; data: any[] }> => {
+    try {
+      let params: Record<string, any> = {};
+
+      if (typeof courseCodeOrParams === "object" && courseCodeOrParams !== null) {
+        // Called as getScheduledClasses({ startDate, endDate, ... })
+        params = courseCodeOrParams;
+      } else if (typeof courseCodeOrParams === "string") {
+        // Called as getScheduledClasses(courseCode, classDate, section)
+        params.course_code = courseCodeOrParams;
+        if (classDate) params.class_date = classDate;
+        if (section) params.section = section;
       }
-    } else if (error.request) {
-      // Network error
-      return 'Network error. Please check your connection and try again.';
-    } else {
-      // Other errors
-      return error.message || defaultMessage;
-    }
-  }
-}
+      // else: no args — return all
 
-export const timetableApi = new TimetableApi();
-export default timetableApi;
+      const response = await axiosInstance.get("/api/v1/timetable/scheduled-classes", { params });
+      return { success: true, data: (response.data as any[]) || [] };
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to load scheduled classes";
+      console.error("getScheduledClasses error:", errorMessage);
+      return { success: false, data: [] };
+    }
+  },
+};

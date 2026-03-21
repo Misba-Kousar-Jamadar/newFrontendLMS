@@ -101,11 +101,9 @@ import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
 
 import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
 
-import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
-import AttendanceManagementPage from "../pages/ems/AttendanceManagement/AttendanceManagementPage";
-
+import SimpleAttendancePage from "../pages/ems/simpleAttendance/SimpleAttendancePage";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -244,12 +242,6 @@ export const EMSROUTE = [
         element: ManageQuizPage,
       },
       {
-        name: "Receive Announcement",
-        href: "receive-announcement",
-        roles: [],
-        element: ReceiveAnnouncementPage,
-      },
-      {
         name: "Send Announcement",
         href: "send-announcement",
         roles: [],
@@ -262,12 +254,11 @@ export const EMSROUTE = [
         element: ManageAssignmentPage,
       },
       {
-        name: "Attendance Management",
-        href: "attendance-management",
+        name: "Simple Attendance",
+        href: "simple-attendance",
         roles: [],
-        element: AttendanceManagementPage,
+        element: SimpleAttendancePage,
       },
-
     ],
   },
   // {

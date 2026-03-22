@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2, Users, Eye, Search, Edit } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useManageQuizService } from '../../../services/ems/manageQuizService';
-import FixedAddQuizPage from './FixedAddQuizPage';
 import type { MetaOption, Quiz } from '../../../types/ems/quiz';
+import FixedAddQuizPage from './FixedAddQuizPage';
 
 export default function ManageQuizPage() {
   const navigate = useNavigate();
@@ -103,15 +103,15 @@ export default function ManageQuizPage() {
 
   useEffect(() => {
     loadCurriculums();
-  }, []);
+  }, [loadCurriculums]);
 
   useEffect(() => {
     loadTerms();
-  }, [selectedBatch]);
+  }, [loadTerms]);
 
   useEffect(() => {
     loadCourses();
-  }, [selectedTerm]);
+  }, [loadCourses]);
 
   useEffect(() => {
     loadQuizzes();
@@ -393,4 +393,3 @@ export default function ManageQuizPage() {
     </div>
   );
 }
-

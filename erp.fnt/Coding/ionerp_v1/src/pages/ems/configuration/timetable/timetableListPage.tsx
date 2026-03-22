@@ -10,6 +10,12 @@ import {
 import { toast } from "react-toastify";
 
 const TimetableListPage: React.FC = () => {
+  const departments = [
+    { id: 1, name: "Computer Science" },
+    { id: 2, name: "Electronics" },
+    { id: 3, name: "Mechanical" },
+  ];
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,23 +24,14 @@ const TimetableListPage: React.FC = () => {
   const [showResetModal, setShowResetModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showScheduleClassModal, setShowScheduleClassModal] = useState(false);
+  const [selectedDepartment, setSelectedDepartment] = useState("");
   const [showEditPopup, setShowEditPopup] = useState(false);
   const [editingRow, setEditingRow] = useState<any>(null);
   const [showTimetableModal, setShowTimetableModal] = useState(false);
 
-  const [selectedCurriculum, setSelectedCurriculum] = useState("");
-  const [selectedTerm, setSelectedTerm] = useState("");
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedSemester, setSelectedSemester] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
-  const [selectedTimetable, setSelectedTimetable] = useState("");
-
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-
-  const [startTime, setStartTime] = useState("06:00");
-  const [endTime, setEndTime] = useState("17:00");
-
-  const [method, setMethod] = useState("Regular");
-
   useEffect(() => {
     fetchData();
   }, []);
@@ -72,7 +69,7 @@ const TimetableListPage: React.FC = () => {
 
       const response = await api.get("/api/v1/timetable/timetables", {
         params: {
-          term: selectedTerm || "1",
+          term: selectedSemester || "1",
           section: selectedSection || "A",
         },
       });
@@ -185,7 +182,7 @@ const TimetableListPage: React.FC = () => {
   const handleExportPDF = async () => {
     try {
       const academic_batch_id = 1;
-      const semester_id = selectedTerm || 1;
+      const semester_id = selectedSemester || 1;
 
       const url = `http://127.0.0.1:8000/api/v1/comman_function/timetable/export-pdf?academic_batch_id=${academic_batch_id}&semester_id=${semester_id}`;
 
@@ -207,32 +204,11 @@ const TimetableListPage: React.FC = () => {
     }
   };
 
-  const days = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-
-  const timeSlots = [
-    "06:00",
-    "07:00",
-    "08:00",
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-  ];
-
   return (
     <div style={pageStyle}>
+      <h1 style={{ color: "red", fontSize: "40px" }}>
+        THIS IS TIMETABLE LIST PAGE
+      </h1>
       {error && (
         <div
           style={{
@@ -301,41 +277,69 @@ const TimetableListPage: React.FC = () => {
 
       {/* Filters */}
       <div style={filterCard}>
-        {/* Curriculum */}
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            Curriculum
+          <label
+            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
+          >
+            Department
           </label>
           <select
             style={selectStyle}
-            value={selectedCurriculum}
-            onChange={(e) => setSelectedCurriculum(e.target.value)}
+            value={selectedDepartment}
+            onChange={(e) => setSelectedDepartment(e.target.value)}
           >
-            <option value="">Select Curriculum</option>
-            <option value="1">BE in Civil Engg 2024-2028</option>
-            <option value="2">BCA 2023-2026</option>
+            <option value="">Select Department</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
           </select>
         </div>
 
-        {/* Term */}
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>Term</label>
+          <label
+            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
+          >
+            Course
+          </label>
           <select
             style={selectStyle}
-            value={selectedTerm}
-            onChange={(e) => setSelectedTerm(e.target.value)}
+            value={selectedCourse}
+            onChange={(e) => setSelectedCourse(e.target.value)}
           >
-            <option value="">Select Term</option>
-            <option value="1">1st Semester</option>
-            <option value="2">2nd Semester</option>
-            <option value="3">3rd Semester</option>
-            <option value="4">4th Semester</option>
+            <option value="">Select Course</option>
+            <option value="BCA">BCA</option>
+            <option value="BSc">B.Sc</option>
+            <option value="BTech">B.Tech</option>
           </select>
         </div>
 
-        {/* Section */}
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>Section</label>
+          <label
+            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
+          >
+            Semester
+          </label>
+          <select
+            style={selectStyle}
+            value={selectedSemester}
+            onChange={(e) => setSelectedSemester(e.target.value)}
+          >
+            <option value="">Select Semester</option>
+            <option value="1">Semester 1</option>
+            <option value="2">Semester 2</option>
+            <option value="3">Semester 3</option>
+            <option value="4">Semester 4</option>
+          </select>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <label
+            style={{ fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}
+          >
+            Section
+          </label>
           <select
             style={selectStyle}
             value={selectedSection}
@@ -347,102 +351,9 @@ const TimetableListPage: React.FC = () => {
             <option value="C">C</option>
           </select>
         </div>
-
-        {/* Timetable */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            Timetable
-          </label>
-          <select
-            style={selectStyle}
-            value={selectedTimetable}
-            onChange={(e) => setSelectedTimetable(e.target.value)}
-          >
-            <option value="">Select Timetable</option>
-            <option value="1">01-07-2026 to 05-01-2027</option>
-          </select>
-        </div>
-
-        {/* Start Date */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            Start Date
-          </label>
-          <input
-            type="date"
-            style={selectStyle}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-        </div>
-
-        {/* End Date */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            End Date
-          </label>
-          <input
-            type="date"
-            style={selectStyle}
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
-        </div>
-
         <button style={applyBtn} onClick={handleApply}>
           Apply
         </button>
-      </div>
-
-      {/* Time Settings */}
-      <div
-        style={{
-          display: "flex",
-          gap: "20px",
-          marginBottom: "20px",
-          alignItems: "center",
-        }}
-      >
-        {/* Start Time */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            Start Time
-          </label>
-          <input
-            type="time"
-            value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            style={selectStyle}
-          />
-        </div>
-
-        {/* End Time */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            End Time
-          </label>
-          <input
-            type="time"
-            value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
-            style={selectStyle}
-          />
-        </div>
-
-        {/* Regular / Bypass */}
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <label style={{ fontSize: "13px", fontWeight: "600" }}>
-            Regular/Bypass Method
-          </label>
-          <select
-            value={method}
-            onChange={(e) => setMethod(e.target.value)}
-            style={selectStyle}
-          >
-            <option value="Regular">Regular</option>
-            <option value="Bypass">Bypass</option>
-          </select>
-        </div>
       </div>
 
       {/* Table Actions */}
@@ -480,50 +391,76 @@ const TimetableListPage: React.FC = () => {
         <table style={tableStyle}>
           <thead>
             <tr>
+              <th style={thStyle}>Day</th>
               <th style={thStyle}>Time</th>
-              {days.map((day) => (
-                <th key={day} style={thStyle}>
-                  {day}
-                </th>
-              ))}
+              <th style={thStyle}>Subject</th>
+              <th style={thStyle}>Faculty</th>
+              <th style={thStyle}>Room</th>
+              <th style={thStyle}>Action</th>
             </tr>
           </thead>
           <tbody>
-            {timeSlots.map((time) => (
-              <tr key={time}>
-                <td style={tdStyle}>{formatTimeToAMPM(time)}</td>
-
-                {days.map((day) => {
-                  const cls = timetableData.find((c) => {
-                    if (c.day !== day) return false;
-
-                    const start =
-                      c.startTime ||
-                      (typeof c.time === "string"
-                        ? c.time.split(" - ")[0]
-                        : "");
-
-                    if (!start) return false;
-
-                    const normalizedStart = start.slice(0, 5);
-
-                    return normalizedStart === time;
-                  });
-                  return (
-                    <td key={day} style={tdStyle}>
-                      {cls ? (
-                        <div>
-                          <div style={{ fontWeight: 600 }}>{cls.subject}</div>
-                          <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                            {cls.faculty}
-                          </div>
-                        </div>
-                      ) : null}
-                    </td>
-                  );
-                })}
+            {loading ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  style={{ textAlign: "center", padding: "30px" }}
+                >
+                  Loading timetable...
+                </td>
               </tr>
-            ))}
+            ) : timetableData.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  style={{ textAlign: "center", padding: "40px" }}
+                >
+                  <div style={{ fontSize: "40px" }}>📅</div>
+                  <div
+                    style={{
+                      fontWeight: "600",
+                      fontSize: "18px",
+                      marginTop: "10px",
+                    }}
+                  >
+                    No Timetable Available
+                  </div>
+                  <div style={{ color: "#6b7280", marginTop: "6px" }}>
+                    Select filters above and click Apply to load the timetable
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              timetableData.map((row) => (
+                <tr
+                  key={row.id}
+                  style={{ cursor: "pointer" }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.backgroundColor = "#f9fafb")
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.backgroundColor = "transparent")
+                  }
+                >
+                  <td style={tdStyle}>{row.day}</td>
+                  <td style={tdStyle}>{row.time}</td>
+                  <td style={tdStyle}>{row.subject}</td>
+                  <td style={tdStyle}>{row.faculty}</td>
+                  <td style={tdStyle}>{row.room}</td>
+                  <td style={tdStyle}>
+                    <button
+                      style={editBtn}
+                      onClick={() => {
+                        setEditingRow(row);
+                        setShowEditPopup(true);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -624,13 +561,13 @@ const TimetableListPage: React.FC = () => {
                 fontSize: "14px",
               }}
             >
-              <strong>Curriculum:</strong>{" "}
-              {selectedCurriculum || "Not Selected"} &nbsp; | &nbsp;
-              <strong>Term:</strong> {selectedTerm || "Not Selected"} &nbsp; |
-              &nbsp;
-              <strong>Section:</strong> {selectedSection || "Not Selected"}{" "}
+              <strong>Department:</strong>{" "}
+              {selectedDepartment || "Not Selected"} &nbsp; | &nbsp;
+              <strong>Course:</strong> {selectedCourse || "Not Selected"} &nbsp;
+              | &nbsp;
+              <strong>Semester:</strong> {selectedSemester || "Not Selected"}{" "}
               &nbsp; | &nbsp;
-              <strong>Timetable:</strong> {selectedTimetable || "Not Selected"}
+              <strong>Section:</strong> {selectedSection || "Not Selected"}
             </div>
 
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -759,20 +696,16 @@ const tableStyle: React.CSSProperties = {
 };
 
 const thStyle: React.CSSProperties = {
-  textAlign: "center",
+  textAlign: "left",
   padding: "10px",
   borderBottom: "1px solid #e5e7eb",
   backgroundColor: "#f3f4f6",
-  fontWeight: 600,
 };
 
 const tdStyle: React.CSSProperties = {
   padding: "12px",
   borderBottom: "1px solid #e5e7eb",
   transition: "background-color 0.2s",
-  textAlign: "center",
-  verticalAlign: "middle",
-  minWidth: "120px",
 };
 
 const editBtn: React.CSSProperties = {

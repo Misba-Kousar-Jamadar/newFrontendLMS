@@ -96,6 +96,30 @@ export const ApiEndpoint = {
     addNewTopic: "/api/v1/topic/add_new_topic",
   },
 
+  quiz: {
+    // Meta dropdowns (GET)
+    curriculumList: "/manage_quiz/meta/curriculums",
+    semesterList: "/manage_quiz/meta/terms", 
+    courseList: "/manage_quiz/meta/courses",
+    sectionList: "/manage_quiz/meta/sections",
+    topics: "/manage_quiz/meta/topics",
+    
+    // CRUD (list=GET, create/post, delete, details=GET)
+    list: "/manage_quiz/list",
+    create: "/manage_quiz/create",
+    delete: (id: number) => `/manage_quiz/${id}`,
+    details: (id: number) => `/manage_quiz/${id}`,
+    
+    // Detail pages
+    students: (id: number) => `/manage_quiz/${id}/students`,
+    share: (id: number) => `/manage_quiz/${id}/share`,
+  },
+
+  studentAssignmentReport: {
+    assignmentList: "/student_assignment/assignment_list",
+    report: "/student_assignment/report",
+  },
+
   material: {
     createMaterial: "/api/v1/material/create_material",
     materialList: "/api/v1/material/material_list",
@@ -115,34 +139,6 @@ export const ApiEndpoint = {
     syncRange: (id: number) => `/api/v1/timetable/${id}/sync-range`,
     exportPdf: "/api/v1/comman_function/timetable/export-pdf",
     getTimetables: "/api/v1/timetable/timetables",
-  },
-
-quiz: {
-    list: "api/v1/manage-quiz/list",
-    details: (id: number) => `/api/v1/manage-quiz/${id}`,
-    create: "/api/v1/manage-quiz/create",
-    update: (id: number) => `/api/v1/manage-quiz/${id}`,
-    delete: (id: number) => `/api/v1/manage-quiz/${id}`,
-    question: {
-      create: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/question`,
-      update: (qq_id: number) => `/api/v1/manage-quiz/question/${qq_id}`,
-      delete: (qq_id: number) => `/api/v1/manage-quiz/question/${qq_id}`,
-    },
-    share: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/share`,
-    students: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/students`,
-    
-      curriculumList: "/api/v1/topic/curriculum_list",  
-    semesterList: "/api/v1/topic/semester_list",
-    courseList: "/api/v1/topic/course_list",
-    sectionList: "/api/v1/topic/section_list_post",
-      topics: "/api/v1/manage-quiz/meta/topics",
-      options: "/api/v1/manage-quiz/meta/options"
-    
-  },
-
-  studentAssignmentReport: {
-    assignmentList: "api/v1/student_assignment/assignment_list",
-    report: "api/v1/student_assignment/report"
   },
 
 } as const;

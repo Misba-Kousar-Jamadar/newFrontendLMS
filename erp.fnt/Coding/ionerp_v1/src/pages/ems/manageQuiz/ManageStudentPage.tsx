@@ -8,8 +8,8 @@ export default function ManageStudentPage() {
   const navigate = useNavigate();
   const service = useManageQuizService();
   
-  const [quizDetails, setQuizDetails] = useState<any>(null);
-  const [students, setStudents] = useState<any[]>([]);
+  const [quizDetails, setQuizDetails] = useState<QuizDetails | null>(null);
+  const [students, setStudents] = useState<QuizStudent[]>([]);
   const [selectedStudents, setSelectedStudents] = useState(new Set<number>());
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -20,10 +20,10 @@ export default function ManageStudentPage() {
     try {
       const details = await service.getQuizDetails(Number(id));
       const studentList = await service.getStudents(Number(id));
-      setQuizDetails(details as QuizDetails);
-      setStudents(studentList as QuizStudent[]);
+      setQuizDetails(details);
+      setStudents(studentList);
       // Pre-select students who are already mapped
-      setSelectedStudents(new Set((studentList as any[]).map((s: any) => s.ssd_id)));
+      setSelectedStudents(new Set(studentList.map((s: QuizStudent) => s.ssd_id)));
     } catch (error) {
       console.error("Failed to load students:", error);
     } finally {
@@ -37,7 +37,7 @@ export default function ManageStudentPage() {
 
   const toggleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
-      setSelectedStudents(new Set(students.map(s => s.ssd_id)));
+      setSelectedStudents(new Set(students.map((s: QuizStudent) => s.ssd_id)));
     } else {
       setSelectedStudents(new Set());
     }
@@ -61,7 +61,7 @@ export default function ManageStudentPage() {
     }
   };
 
-  const filteredStudents = (students as any[]).filter((s: any) => 
+  const filteredStudents = students.filter((s: QuizStudent) => 
     (s.student_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (s.student_usn || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -99,8 +99,8 @@ export default function ManageStudentPage() {
               <p className="font-semibold">{quiz.quiz_title}</p>
             </div>
             <div>
-              <p className="text-gray-500 mb-1">Quiz Date & Time:</p>
-              <p className="font-semibold">{quiz.quiz_date} - {quiz.quiz_time}</p>
+              <p className="text-gray-500 mb-1">Quiz Info:</p>
+              <p className="font-semibold">{quiz.quiz_title}</p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Duration:</p>
@@ -189,3 +189,4 @@ export default function ManageStudentPage() {
     </div>
   );
 }
+

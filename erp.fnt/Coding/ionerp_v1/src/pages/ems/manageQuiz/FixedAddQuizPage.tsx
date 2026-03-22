@@ -131,13 +131,13 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
   useEffect(() => {
     loadBatches();
     if (initialBatchId) {
-      setForm(prev => ({ ...prev, academic_batch_id: initialBatchId }));
+      setForm((prev: CreateQuizPayload) => ({ ...prev, academic_batch_id: initialBatchId }));
     }
     if (initialSemesterId) {
-      setForm(prev => ({ ...prev, semester_id: initialSemesterId })); 
+      setForm((prev: CreateQuizPayload) => ({ ...prev, semester_id: initialSemesterId })); 
     }
     if (initialCourseId) {
-      setForm(prev => ({ ...prev, crs_id: initialCourseId }));
+      setForm((prev: CreateQuizPayload) => ({ ...prev, crs_id: initialCourseId }));
     }
   }, [initialBatchId, initialSemesterId, initialCourseId, loadBatches]);
 

@@ -55,25 +55,25 @@ const StudentAssignmentReport: React.FC = () => {
 
   // Initial load
   useEffect(() => {
-    service.getCurriculums().then(curriculums => {
+    service.getCurriculums().then((curriculums: any) => {
       setDropdownOptions(prev => ({ ...prev, curriculumOptions: curriculums }));
     }).catch(console.error);
-
-    service.getSemesters().then(semesters => {
+    
+    service.getSemesters().then((semesters: any) => {
       setDropdownOptions(prev => ({ ...prev, semesterOptions: semesters }));
     }).catch(console.error);
-  }, []);
+  }, [service]);
 
   // Course cascade
   useEffect(() => {
     if (filters.curriculum && filters.semester) {
-      service.getCourses(Number(filters.curriculum)).then(courses => {
+      service.getCourses(Number(filters.curriculum)).then((courses: any) => {
         setDropdownOptions(prev => ({ ...prev, courseOptions: courses }));
       }).catch(console.error);
     } else {
       setDropdownOptions(prev => ({ ...prev, courseOptions: [] }));
     }
-  }, [filters.curriculum, filters.semester]);
+  }, [filters.curriculum, filters.semester, service]);
 
   // Section cascade
   useEffect(() => {
@@ -82,7 +82,7 @@ const StudentAssignmentReport: React.FC = () => {
         course_id: Number(filters.course),
         semester_id: Number(filters.semester),
         curriculum_id: Number(filters.curriculum)
-      }).then(sections => {
+      }).then((sections: any) => {
         setDropdownOptions(prev => ({ ...prev, sectionOptions: sections }));
       }).catch(console.error);
     } else {
@@ -93,7 +93,7 @@ const StudentAssignmentReport: React.FC = () => {
   // Assignment cascade - FIXED: trigger on course+semester (service requirement)
   useEffect(() => {
     if (filters.course && filters.semester) {
-      service.getAssignments(Number(filters.course), Number(filters.semester)).then(assignments => {
+      service.getAssignments(Number(filters.course), Number(filters.semester)).then((assignments: any) => {
         setDropdownOptions(prev => ({ ...prev, assignmentOptions: assignments }));
       }).catch(console.error);
     } else {
@@ -116,7 +116,7 @@ const StudentAssignmentReport: React.FC = () => {
   useEffect(() => {
     if (filters.assignment) {
       setLoading(true);
-      service.getStudentReport(Number(filters.assignment)).then(data => {
+      service.getStudentReport(Number(filters.assignment)).then((data: React.SetStateAction<StudentRow[]>) => {
         setTableData(data);
         setFilteredData(data);
         setLoading(false);

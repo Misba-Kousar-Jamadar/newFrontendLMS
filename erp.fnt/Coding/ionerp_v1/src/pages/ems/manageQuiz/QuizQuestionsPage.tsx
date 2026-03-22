@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useManageQuizService } from '../../../services/ems/manageQuizService';
-import type { QuizDetails, QuizQuestion } from '../../../types/ems/quiz';
+import type { QuizDetails, QuizQuestion, QuizQuestionOption } from '../../../types/ems/quiz';
 
 export default function QuizQuestionsPage() {
   const { id } = useParams();
@@ -17,8 +17,8 @@ export default function QuizQuestionsPage() {
     setLoading(true);
     try {
       const details = await service.getQuizDetails(Number(id));
-      setQuizDetails(details as QuizDetails);
-      setQuestions((details as any).questions || [] as QuizQuestion[]);
+      setQuizDetails(details);
+      setQuestions(details.questions || []);
     } catch (error) {
       console.error("Failed to load quiz questions:", error);
     } finally {
@@ -63,8 +63,8 @@ export default function QuizQuestionsPage() {
               <p className="font-semibold">{quiz.quiz_title}</p>
             </div>
             <div>
-              <p className="text-gray-500 mb-1">Quiz Date & Time:</p>
-              <p className="font-semibold">{quiz.quiz_date} - {quiz.quiz_time}</p>
+              <p className="text-gray-500 mb-1">Quiz Info:</p>
+              <p className="font-semibold">{quiz.quiz_title}</p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Duration:</p>
@@ -84,7 +84,7 @@ export default function QuizQuestionsPage() {
                       <span className="bg-blue-100 text-blue-700 font-bold w-8 h-8 flex items-center justify-center rounded-full text-sm flex-shrink-0">
                         {idx + 1}
                       </span>
-                      <div className="font-medium text-gray-800 pt-1 leading-relaxed" dangerouslySetInnerHTML={{ __html: q.question_text }} />
+                      <div className="font-medium text-gray-800 pt-1 leading-relaxed" dangerouslySetInnerHTML={{ __html: q.question }} />
                     </div>
                     <span className="text-xs font-bold bg-gray-100 text-gray-600 px-2 py-1 rounded uppercase">
                       Marks: {q.marks}
@@ -92,16 +92,16 @@ export default function QuizQuestionsPage() {
                   </div>
 
                   <div className="ml-11 grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-                    {q.options?.map((opt: any, oIdx: number) => (
+                    {q.options?.map((opt: QuizQuestionOption, oIdx: number) => (
                       <div 
                         key={oIdx} 
-                        className={`p-3 rounded-md border text-sm flex items-center gap-3 ${opt.is_correct ? 'bg-green-50 border-green-200 text-green-800' : 'bg-gray-50 border-gray-200 text-gray-700'}`}
+                        className={`p-3 rounded-md border text-sm flex items-center gap-3 ${opt.is_answer ? 'bg-green-50 border-green-200 text-green-800' : 'bg-gray-50 border-gray-200 text-gray-700'}`}
                       >
-                        <span className={`w-6 h-6 flex items-center justify-center rounded-full border text-[10px] font-bold ${opt.is_correct ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-500'}`}>
+                        <span className={`w-6 h-6 flex items-center justify-center rounded-full border text-[10px] font-bold ${opt.is_answer ? 'bg-green-600 border-green-600 text-white' : 'bg-white border-gray-300 text-gray-500'}`}>
                           {String.fromCharCode(65 + oIdx)}
                         </span>
-                        <span>{opt.option_text}</span>
-                        {opt.is_correct && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider">Correct</span>}
+                        <span>{opt.option_value}</span>
+                        {opt.is_answer && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider">Correct</span>}
                       </div>
                     ))}
                   </div>
@@ -109,11 +109,11 @@ export default function QuizQuestionsPage() {
                   <div className="ml-11 mt-4 pt-4 border-t border-gray-100 flex flex-wrap gap-4 text-[10px] uppercase font-bold tracking-wider text-gray-500">
                     <div className="flex items-center gap-1.5 bg-gray-50 px-2 py-1 rounded">
                       <span className="text-gray-400">CLO:</span>
-                      <span className="text-gray-700">{q.clo_id || 'N/A'}</span>
+                      <span className="text-gray-700">{q.clo_ids?.[0] || 'N/A'}</span>
                     </div>
                     <div className="flex items-center gap-1.5 bg-gray-50 px-2 py-1 rounded">
                       <span className="text-gray-400">Bloom's:</span>
-                      <span className="text-gray-700">{q.bloom_id || 'N/A'}</span>
+                      <span className="text-gray-700">{q.bloom_ids?.[0] || 'N/A'}</span>
                     </div>
                   </div>
                 </div>
@@ -138,3 +138,4 @@ export default function QuizQuestionsPage() {
     </div>
   );
 }
+

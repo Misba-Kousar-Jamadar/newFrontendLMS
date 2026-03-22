@@ -52,76 +52,30 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   (error) => {
-    // ✅ DEBOUNCE TOASTS - Prevent spam
-    const now = Date.now();
-    const errorKey = error.response?.status ? `http_${error.response.status}` : 'network';
-    const lastToastTime = (window as any).lastToastTime?.[errorKey] || 0;
-    
-    if (now - lastToastTime < 3000) { // 3s debounce per error type
-      console.warn(`⏳ Toast debounced: ${errorKey}`);
-      return Promise.reject(error);
-    }
-    
-    (window as any).lastToastTime = (window as any).lastToastTime || {};
-    (window as any).lastToastTime[errorKey] = now;
-
     if (error.response) {
-      const status = error.response.status;
-      
-      // ✅ DROPDOWN ENDPOINTS - Suppress non-critical 404s
-      const optionalEndpoints = [
-        // Existing
-        "comman_function/get_dept_programtype",
-        "department_list", 
-        "comman_function/department_list",
-        // ✅ NEW: Topic/StudentAssignment dropdowns (common failure points)
-        "topic/curriculum_list",
-        "topic/semester_list", 
-        "topic/course_list",
-        "topic/section_list_post",
-        "student_assignment/assignment_list"
-      ];
-      
-      const requestUrl = error.config?.url || "";
-      
-      if (status === 404) {
-        if (optionalEndpoints.some(endpoint => requestUrl.includes(endpoint))) {
-          console.warn(`⚠️ Optional endpoint 404 (suppressed): ${requestUrl}`);
-          return Promise.reject(error); // Fail silently for dropdowns
+      if (error.response.status === 404) {
+        // Only show error toast for 404s if it's not an optional endpoint
+        const optionalEndpoints = [
+          "comman_function/get_dept_programtype",
+          "department_list",
+          "comman_function/department_list"
+        ];
+        const requestUrl = error.config?.url || "";
+        
+        if (!optionalEndpoints.some(endpoint => requestUrl.includes(endpoint))) {
+          toast.error(error.response.data?.message || "Resource not found");
         }
-        toast.error(error.response.data?.message || `Resource not found: ${requestUrl.split('?')[0]}`);
         return Promise.reject(error);
       }
-      
-      if (status === 401) {
-        // Auth error - redirect to login
-        LocalStorageHelper.removeAll();
-        window.location.href = "/login";
-        return Promise.reject(error);
-      }
-      
-      if (status >= 500) {
-        toast.error(`Server error (${status}). Retrying in 2s...`);
-        // Simple retry logic for 5xx
-        return new Promise((resolve) => {
-          setTimeout(() => resolve(axiosInstance(error.config)), 2000);
-        });
-      }
-      
-      // Other HTTP errors (400, 422, etc.)
-      toast.error(error.response.data?.message || `Error ${status}`);
-      
+      // Token-based authentication disabled - not handling 401
+      // if (error.response.status === 401) {
+      //   LocalStorageHelper.removeAll();
+      //   window.location.href = "/login";
+      //   return Promise.reject(error);
+      // }
     } else {
-      // ✅ NETWORK ERROR - Show ONCE, then log only
-      const networkToastCount = (window as any).networkToastCount || 0;
-      if (networkToastCount === 0) {
-        toast.error("Network error: Server is unreachable. Check if backend is running.");
-        (window as any).networkToastCount = 1;
-      } else {
-        console.error("🌐 Network unreachable (toast suppressed after 1st):", error.message);
-      }
+      toast.error("Network error: Server is unreachable.");
     }
-    
     return Promise.reject(error);
   },
 );

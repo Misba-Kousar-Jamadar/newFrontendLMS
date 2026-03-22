@@ -96,24 +96,24 @@ export const ApiEndpoint = {
     addNewTopic: "/api/v1/topic/add_new_topic",
   },
 
-  quiz: {
-    // Meta dropdowns (GET)
-    curriculumList: "/manage_quiz/meta/curriculums",
-    semesterList: "/manage_quiz/meta/terms", 
-    courseList: "/manage_quiz/meta/courses",
-    sectionList: "/manage_quiz/meta/sections",
-    topics: "/manage_quiz/meta/topics",
+  // quiz: {
+  //   // Meta dropdowns (GET)
+  //   curriculumList: "/manage_quiz/meta/curriculums",
+  //   semesterList: "/manage_quiz/meta/terms", 
+  //   courseList: "/manage_quiz/meta/courses",
+  //   sectionList: "/manage_quiz/meta/sections",
+  //   topics: "/manage_quiz/meta/topics",
     
-    // CRUD (list=GET, create/post, delete, details=GET)
-    list: "/manage_quiz/list",
-    create: "/manage_quiz/create",
-    delete: (id: number) => `/manage_quiz/${id}`,
-    details: (id: number) => `/manage_quiz/${id}`,
+  //   // CRUD (list=GET, create/post, delete, details=GET)
+  //   list: "/manage_quiz/list",
+  //   create: "/manage_quiz/create",
+  //   delete: (id: number) => `/manage_quiz/${id}`,
+  //   details: (id: number) => `/manage_quiz/${id}`,
     
-    // Detail pages
-    students: (id: number) => `/manage_quiz/${id}/students`,
-    share: (id: number) => `/manage_quiz/${id}/share`,
-  },
+  //   // Detail pages
+  //   students: (id: number) => `/manage_quiz/${id}/students`,
+  //   share: (id: number) => `/manage_quiz/${id}/share`,
+  // },
 
   studentAssignmentReport: {
     assignmentList: "/student_assignment/assignment_list",
@@ -139,6 +139,22 @@ export const ApiEndpoint = {
     syncRange: (id: number) => `/api/v1/timetable/${id}/sync-range`,
     exportPdf: "/api/v1/comman_function/timetable/export-pdf",
     getTimetables: "/api/v1/timetable/timetables",
+  },
+
+  quiz: {
+    list:    "/api/v1/manage-quiz/list",
+    create:  "/api/v1/manage-quiz/create",
+    delete:  (id: number) => `/api/v1/manage-quiz/${id}`,
+    details: (id: number) => `/api/v1/manage-quiz/${id}`,
+    students:(id: number) => `/api/v1/manage-quiz/${id}/students`,
+    share:   (id: number) => `/api/v1/manage-quiz/${id}/share`,
+    meta: {
+      curriculums: "/api/v1/manage-quiz/meta/curriculums",
+      terms:       "/api/v1/manage-quiz/meta/terms",
+      courses:     "/api/v1/manage-quiz/meta/courses",
+      sections:    "/api/v1/manage-quiz/meta/sections",
+      topics:      "/api/v1/manage-quiz/meta/topics",
+    },
   },
 
 } as const;

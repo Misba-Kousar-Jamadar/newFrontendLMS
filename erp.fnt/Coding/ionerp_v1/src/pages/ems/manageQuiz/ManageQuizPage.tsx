@@ -1,395 +1,356 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Users, Eye, Search, Edit } from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useManageQuizService } from '../../../services/ems/manageQuizService';
-import type { MetaOption, Quiz } from '../../../types/ems/quiz';
-import FixedAddQuizPage from './FixedAddQuizPage';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useManageQuizService } from "../../../services/ems/manageQuizService";
+import { LocalStorageHelper } from "../../../utils/localStorageHelper";
+import { toast } from "react-toastify";
+import FixedAddQuizPage from "./FixedAddQuizPage";
 
-export default function ManageQuizPage() {
-  const navigate = useNavigate();
-  const service = useManageQuizService();
-  
-  const [curriculums, setCurriculums] = useState<MetaOption[]>([]);
-  const [terms, setTerms] = useState<MetaOption[]>([]);
-  const [courses, setCourses] = useState<MetaOption[]>([]);
-  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  
-  const [selectedBatch, setSelectedBatch] = useState('');
-  const [selectedTerm, setSelectedTerm] = useState('');
-  const [selectedCourse, setSelectedCourse] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
-  
-  const [loading, setLoading] = useState(false);
-  const [loadingBatch, setLoadingBatch] = useState(false);
-  const [loadingTerm, setLoadingTerm] = useState(false);
-  const [loadingCourse, setLoadingCourse] = useState(false);
-  const [error, setError] = useState('');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [retryLoading, setRetryLoading] = useState(false);
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface QuizRow {
+  quiz_id: number;
+  quiz_title: string;
+  quiz_date: string | null;
+  start_time: string | null;
+  duration: string | null;
+  status: number;
+  question_count: number;
+  student_count: number;
+  started_count: number;
+  section_name?: string;
+  topic_name?: string;
+  total_marks?: number;
+}
 
-  const loadCurriculums = useCallback(async () => {
-    setLoadingBatch(true);
-    try {
-      const data = await service.getMetaCurriculums();
-      setCurriculums(data as MetaOption[]);
-      setError('');
-    } catch (err: any) {
-      setError('Failed to load batches');
-    } finally {
-      setLoadingBatch(false);
-    }
-  }, [service]);
+interface CurriculumOption { id: number; label: string; }
+interface TermOption { id: number; label: string; }
+interface CourseOption { id: number; label: string; }
 
-  const loadTerms = useCallback(async () => {
-    if (!selectedBatch) {
-      setTerms([]);
-      setSelectedTerm('');
-      return;
-    }
-    setLoadingTerm(true);
-    try {
-      const data = await service.getMetaTerms(Number(selectedBatch));
-      setTerms(data as MetaOption[]);
-      setSelectedTerm('');
-      setSelectedCourse('');
-    } catch (err: any) {
-      setError('Failed to load terms');
-    } finally {
-      setLoadingTerm(false);
-    }
-  }, [selectedBatch, service]);
+const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
-  const loadCourses = useCallback(async () => {
-    if (!selectedBatch || !selectedTerm) {
-      setCourses([]);
-      setSelectedCourse('');
-      return;
-    }
-    setLoadingCourse(true);
-    try {
-      const data = await service.getMetaCourses(Number(selectedBatch), Number(selectedTerm));
-      setCourses(data as MetaOption[]);
-      setSelectedCourse('');
-    } catch (err: any) {
-      setError('Failed to load courses');
-    } finally {
-      setLoadingCourse(false);
-    }
-  }, [selectedBatch, selectedTerm, service]);
+// ─── Simple DataTable ─────────────────────────────────────────────────────────
+function SimpleTable({ data, columns }: {
+  data: any[];
+  columns: { key: string; label: string; render?: (row: any, i: number) => React.ReactNode }[];
+}) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [search, setSearch] = useState("");
 
-  const loadQuizzes = useCallback(async () => {
-    if (!selectedCourse || !selectedBatch || !selectedTerm) {
-      setQuizzes([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const params = {
-        academic_batch_id: Number(selectedBatch),
-        semester_id: Number(selectedTerm),
-        crs_id: Number(selectedCourse)
-      };
-      const data = await service.getQuizList(params);
-      console.log("Quizzes loaded:", data);
-      setQuizzes(data);
-      setError('');
-    } catch (err: any) {
-      setError('Failed to load quizzes');
-      setQuizzes([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedBatch, selectedTerm, selectedCourse, service]);
+  const filtered = useMemo(() => {
+    if (!search) return data;
+    const q = search.toLowerCase();
+    return data.filter(row => columns.some(col => String(row[col.key] ?? "").toLowerCase().includes(q)));
+  }, [data, search, columns]);
 
-  useEffect(() => {
-    loadCurriculums();
-  }, [loadCurriculums]);
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const start = (page - 1) * pageSize;
+  const pageData = filtered.slice(start, start + pageSize);
 
-  useEffect(() => {
-    loadTerms();
-  }, [loadTerms]);
-
-  useEffect(() => {
-    loadCourses();
-  }, [loadCourses]);
-
-  useEffect(() => {
-    loadQuizzes();
-  }, [selectedCourse]);
-
-  const handleDelete = async (quizId: number) => {
-    if (!window.confirm('Are you sure you want to delete this quiz?')) return;
-    try {
-      await service.deleteQuiz(quizId);
-      loadQuizzes();
-    } catch (err) {
-      alert('Failed to delete quiz');
-    }
-  };
-
-  const handleAddQuiz = () => {
-    if (!selectedBatch || !selectedTerm || !selectedCourse) {
-      alert('Please select Batch, Term and Course first');
-      return;
-    }
-    setShowAddModal(true);
-  };
-
-  const filteredQuizzes = quizzes.filter(quiz => 
-    quiz.quiz_title.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const getStatusBadge = (status: number) => {
-    switch (status) {
-      case 1: return 'bg-green-100 text-green-700';
-      case 0: return 'bg-red-100 text-red-700';
-      default: return 'bg-gray-100 text-gray-700';
-    }
-  };
-
-  const getStatusText = (status: number) => {
-    switch (status) {
-      case 1: return 'Active';
-      case 0: return 'Closed';
-      default: return 'Draft';
-    }
-  };
-
-  const handleRetry = async () => {
-    setRetryLoading(true);
-    setError('');
-    setCurriculums([]);
-    setTerms([]);
-    setCourses([]);
-    await loadCurriculums();
-    setRetryLoading(false);
-  };
+  useEffect(() => { setPage(1); }, [search, pageSize, data]);
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen font-sans">
-      {error && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-lg shadow-xl max-w-md mx-4">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Load Error</h3>
-            <p className="text-red-600 mb-6">{error}</p>
-            <div className="flex gap-3">
-              <button 
-                onClick={handleRetry}
-                disabled={retryLoading}
-                className="flex-1 bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {retryLoading ? (
-                  <>
-                    <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></div>
-                    Retrying...
-                  </>
-                ) : (
-                  'Retry'
-                )}
-              </button>
-              <button 
-                onClick={() => navigate('/')}
-                className="flex-1 bg-gray-500 text-white py-2 px-4 rounded hover:bg-gray-600"
-              >
-                Home
-              </button>
-            </div>
-          </div>
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+          <span>Show</span>
+          <select value={pageSize} onChange={e => setPageSize(Number(e.target.value))}
+            style={{ border: "1px solid #ccc", borderRadius: 3, padding: "2px 4px", fontSize: 13 }}>
+            {ITEMS_PER_PAGE_OPTIONS.map(n => <option key={n}>{n}</option>)}
+          </select>
+          <span>entries</span>
         </div>
-      )}
-      
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <div className="bg-[#2c3e50] text-white px-6 py-3 flex justify-between items-center">
-          <h1 className="text-lg font-semibold">Manage Quiz</h1>
-        </div>
-
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div> 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Batch <span className="text-red-500">*</span></label>
-              <select 
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
-                value={selectedBatch}
-                onChange={(e) => setSelectedBatch(e.target.value)}
-                disabled={loadingBatch}
-              >
-                <option value="">Select Curriculum</option>
-                {curriculums.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.academic_batch_desc} ({c.academic_year})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Term <span className="text-red-500">*</span></label>
-              <select 
-                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
-                value={selectedTerm}
-                onChange={(e) => setSelectedTerm(e.target.value)}
-                disabled={!selectedBatch || loadingTerm}
-              >
-                <option value="">Select Term</option>
-                {terms.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.name || t.semester_desc || t.semester}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Course <span className="text-red-500">*</span></label>
-              <div className="flex gap-2">
-                <select 
-                  className="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
-                  value={selectedCourse}
-                  onChange={(e) => setSelectedCourse(e.target.value)}
-                  disabled={!selectedTerm || loadingCourse}
-                >
-                  <option value="">Select Course</option>
-                  {courses.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name || c.crs_title}
-                    </option>
-                  ))}
-                </select>
-                <button 
-                  onClick={handleAddQuiz}
-                  className="bg-[#1a73e8] text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-blue-700 transition-colors whitespace-nowrap disabled:opacity-50"
-                  disabled={!selectedCourse || !selectedTerm || !selectedBatch || loading}
-                >
-                  <Plus size={18} /> Add Quiz
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Show</span>
-              <select className="border border-gray-300 rounded px-2 py-1 text-sm" disabled={loading}>
-                <option>100</option>
-              </select>
-              <span className="text-sm text-gray-600">entries</span>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input 
-                type="text" 
-                className="border border-gray-300 rounded-md pl-10 pr-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 w-64"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search quizzes..."
-                disabled={loading}
-              />
-            </div>
-          </div>
-
-          {loading && (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-            </div>
-          )}
-
-          {!loading && (
-            <div className="overflow-x-auto border border-gray-200 rounded-lg">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-100 text-gray-700 font-semibold border-b border-gray-200">
-                  <tr>
-                    <th className="px-4 py-3 w-10"><input type="checkbox" disabled /></th>
-                    <th className="px-4 py-3">SI No.</th>
-                    <th className="px-4 py-3">Quiz Name (Total Marks)</th>
-                    <th className="px-4 py-3">Section(s)</th>
-                    <th className="px-4 py-3">Topic(s)</th>
-                    <th className="px-4 py-3">Quiz Date</th>
-                    <th className="px-4 py-3">Start Time</th>
-                    <th className="px-4 py-3">Duration in Hrs</th>
-                    <th className="px-4 py-3">Quiz Questions</th>
-                    <th className="px-4 py-3">View Students</th>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {filteredQuizzes.length > 0 ? filteredQuizzes.map((quiz, index) => (
-                    <tr key={quiz.quiz_id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3"><input type="checkbox" disabled /></td>
-                      <td className="px-4 py-3">{index + 1}</td>
-                      <td className="px-4 py-3 text-blue-600 font-medium">
-                        {quiz.quiz_title} ({quiz.duration || 'N/A'} mins)
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        Batch: {quiz.academic_batch_id}<br/>
-                        Sem: {quiz.semester_id}
-                      </td>
-                      <td className="px-4 py-3">N/A</td>
-                      <td className="px-4 py-3">{quiz.quiz_date || 'N/A'}</td>
-                      <td className="px-4 py-3">{quiz.quiz_time || 'N/A'}</td>
-                      <td className="px-4 py-3">{(Number(quiz.duration || 0) / 60).toFixed(1)}</td>
-                      <td className="px-4 py-3">
-                        <Link to={`/ems/view-questions/${quiz.quiz_id}`} className="text-blue-600 hover:underline">
-                          <Eye size={16} />
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <button 
-                          onClick={() => navigate(`/ems/manage-students/${quiz.quiz_id}`)} 
-                          className="text-green-600 hover:text-green-700"
-                          disabled={loading}
-                        >
-                          <Users size={18} />
-                        </button>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-2">
-                          <button 
-                            onClick={() => handleDelete(quiz.quiz_id)} 
-                            className="text-red-500 hover:text-red-600 p-1"
-                            disabled={loading}
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                          <button className="text-gray-600 hover:text-gray-800 p-1" disabled>
-                            <Edit size={18} />
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded text-xs font-semibold ${getStatusBadge(quiz.status)}`}>
-                          {getStatusText(quiz.status)}
-                        </span>
-                      </td>
-                    </tr>
-                  )) : (
-                    <tr>
-                      <td colSpan={12} className="px-4 py-12 text-center text-gray-500">
-                        {selectedCourse ? 'No quizzes found' : 'Select filters to view quizzes'}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+          <span>Search:</span>
+          <input value={search} onChange={e => setSearch(e.target.value)}
+            style={{ border: "1px solid #ccc", borderRadius: 3, padding: "3px 6px", fontSize: 13, width: 180 }} />
         </div>
       </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr style={{ background: "#e9eef2" }}>
+              {columns.map(col => (
+                <th key={col.key} style={{ border: "1px solid #dee2e6", padding: "8px 10px", textAlign: "left", fontWeight: 600, whiteSpace: "nowrap" }}>
+                  {col.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {pageData.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} style={{ border: "1px solid #dee2e6", padding: "20px", textAlign: "center", color: "#888" }}>
+                  No data available in table
+                </td>
+              </tr>
+            ) : (
+              pageData.map((row, i) => (
+                <tr key={i} style={{ background: i % 2 === 0 ? "#fff" : "#f9fafb" }}>
+                  {columns.map(col => (
+                    <td key={col.key} style={{ border: "1px solid #dee2e6", padding: "7px 10px" }}>
+                      {col.render ? col.render(row, start + i) : (row[col.key] ?? "—")}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, fontSize: 13 }}>
+        <span>
+          {total === 0 ? "Showing 0 to 0 of 0 entries" : `Showing ${start + 1} to ${Math.min(start + pageSize, total)} of ${total} entries`}
+        </span>
+        <div style={{ display: "flex", gap: 4 }}>
+          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
+            style={{ padding: "3px 10px", border: "1px solid #ccc", borderRadius: 3, background: page === 1 ? "#f0f0f0" : "#fff", cursor: page === 1 ? "default" : "pointer", fontSize: 13 }}>
+            Previous
+          </button>
+          <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
+            style={{ padding: "3px 10px", border: "1px solid #ccc", borderRadius: 3, background: page === totalPages ? "#f0f0f0" : "#fff", cursor: page === totalPages ? "default" : "pointer", fontSize: 13 }}>
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
+// ─── Component ────────────────────────────────────────────────────────────────
+const ManageQuizPage: React.FC = () => {
+  const authState = LocalStorageHelper.getObject<any>("auth_state");
+  const userId = useRef<number>((authState as any)?.user_id ?? (authState as any)?.id ?? 1).current;
+  const svc = useManageQuizService();
+
+  // ── Cascading filter state ─────────────────────────────────────────────
+  const [curriculums, setCurriculums] = useState<CurriculumOption[]>([]);
+  const [terms, setTerms] = useState<TermOption[]>([]);
+  const [courses, setCourses] = useState<CourseOption[]>([]);
+
+  const [selectedCurriculum, setSelectedCurriculum] = useState<string>("");
+  const [selectedTerm, setSelectedTerm] = useState<string>("");
+  const [selectedCourse, setSelectedCourse] = useState<string>("");
+
+  // ── Data state ─────────────────────────────────────────────────────────
+  const [quizzes, setQuizzes] = useState<QuizRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [metaLoading, setMetaLoading] = useState(true);
+
+  // ── Modal state ────────────────────────────────────────────────────────
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  // ── Load curriculums on mount ──────────────────────────────────────────
+  useEffect(() => {
+    setMetaLoading(true);
+    svc.getMetaCurriculums().then((data: any) => {
+      const arr = Array.isArray(data) ? data : (data?.data ?? []);
+      setCurriculums(arr.map((x: any) => ({
+        id: x.academic_batch_id,
+        label: x.academic_batch_desc || `${x.academic_year} - Batch ${x.academic_batch_id}`,
+      })));
+    }).catch(() => {}).finally(() => setMetaLoading(false));
+  }, []);
+
+  // ── Load terms when curriculum changes ─────────────────────────────────
+  useEffect(() => {
+    setSelectedTerm(""); setSelectedCourse(""); setTerms([]); setCourses([]); setQuizzes([]);
+    if (!selectedCurriculum) return;
+    svc.getMetaTerms(Number(selectedCurriculum)).then((data: any) => {
+      const arr = Array.isArray(data) ? data : (data?.data ?? []);
+      setTerms(arr.map((x: any) => ({ id: x.semester_id, label: `${x.semester} - ${x.semester_desc}` })));
+    }).catch(() => {});
+  }, [selectedCurriculum]);
+
+  // ── Load courses when term changes ─────────────────────────────────────
+  useEffect(() => {
+    setSelectedCourse(""); setCourses([]); setQuizzes([]);
+    if (!selectedTerm) return;
+    svc.getMetaCourses(Number(selectedCurriculum), Number(selectedTerm)).then((data: any) => {
+      const arr = Array.isArray(data) ? data : (data?.data ?? []);
+      setCourses(arr.map((x: any) => ({ id: x.crs_id, label: `${x.crs_code} - ${x.crs_title}` })));
+    }).catch(() => {});
+  }, [selectedTerm]);
+
+  // ── Fetch quizzes when course selected ─────────────────────────────────
+  useEffect(() => {
+    if (!selectedCourse) { setQuizzes([]); return; }
+    fetchQuizzes();
+  }, [selectedCourse]);
+
+  const fetchQuizzes = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await svc.getQuizList({ crs_id: Number(selectedCourse), created_by: userId });
+      setQuizzes(Array.isArray(data) ? data : []);
+    } catch { toast.error("Failed to load quizzes."); }
+    finally { setLoading(false); }
+  }, [selectedCourse, userId]);
+
+  const handleDelete = async (q: QuizRow) => {
+    if (!window.confirm(`Delete quiz "${q.quiz_title}"? This action cannot be undone.`)) return;
+    try {
+      await svc.deleteQuiz(q.quiz_id);
+      toast.success("Quiz deleted!");
+      fetchQuizzes();
+    } catch (err: any) { toast.error(err?.response?.data?.message || "Failed to delete quiz."); }
+  };
+
+  const handleAddSuccess = () => {
+    setShowAddModal(false);
+    fetchQuizzes();
+    toast.success("Quiz created successfully!");
+  };
+
+  const fmtDate = (v: string | null) => {
+    if (!v) return "—";
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? v : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  };
+
+  // ── Styles ─────────────────────────────────────────────────────────────
+  const selectStyle: React.CSSProperties = {
+    border: "1px solid #ccc", borderRadius: 3, padding: "5px 8px", fontSize: 13, width: "100%", background: "#fff"
+  };
+  const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 500, color: "#333", marginBottom: 3, display: "block" };
+
+  // ── Table columns ──────────────────────────────────────────────────────
+  const columns = [
+    { key: "_check", label: "☐", render: () => <input type="checkbox" /> },
+    { key: "_sl", label: "Sl No.", render: (_: any, i: number) => i + 1 },
+    {
+      key: "quiz_title", label: "Quiz Name (Total Marks)",
+      render: (row: any) => (
+        <span style={{ fontWeight: 500 }}>
+          {row.quiz_title}
+          {row.total_marks != null && <span style={{ color: "#888", fontSize: 11, marginLeft: 4 }}>({row.total_marks} Marks)</span>}
+        </span>
+      )
+    },
+    { key: "_sections", label: "Section(s)", render: (row: any) => row.section_name || "—" },
+    { key: "_topics", label: "Topic(s)", render: (row: any) => row.topic_name || "—" },
+    { key: "quiz_date", label: "Quiz Date", render: (row: any) => fmtDate(row.quiz_date) },
+    {
+      key: "start_time", label: "Start Time",
+      render: (row: any) => row.start_time || row.quiz_time || "—",
+    },
+    {
+      key: "duration", label: "Duration (Hrs)",
+      render: (row: any) => row.duration || "—",
+    },
+    {
+      key: "question_count", label: "Quiz Questions",
+      render: (row: any) => (
+        <span style={{ background: "#dbeafe", color: "#1e40af", padding: "2px 8px", borderRadius: 3, fontSize: 12, fontWeight: 600 }}>
+          {row.question_count ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: "_viewStudents", label: "View Students",
+      render: (row: any) => (
+        <span style={{ background: "#d1fae5", color: "#065f46", padding: "2px 8px", borderRadius: 3, fontSize: 12, fontWeight: 600 }}>
+          {row.student_count ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: "_action", label: "Action",
+      render: (row: any) => (
+        <button onClick={() => handleDelete(row)}
+          style={{ background: "#e74c3c", color: "#fff", border: "none", borderRadius: 3, padding: "3px 8px", cursor: "pointer", fontSize: 11 }}>
+          Delete
+        </button>
+      ),
+    },
+    {
+      key: "status", label: "Status",
+      render: (row: any) => (
+        <span style={{
+          fontSize: 11, padding: "2px 8px", borderRadius: 3,
+          background: row.status === 1 ? "#d4edda" : "#f8d7da",
+          color: row.status === 1 ? "#155724" : "#721c24",
+          border: `1px solid ${row.status === 1 ? "#c3e6cb" : "#f5c6cb"}`,
+          fontWeight: 600
+        }}>
+          {row.status === 1 ? "Active" : "Inactive"}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div style={{ padding: 16, fontFamily: "Arial, sans-serif" }}>
+      {/* ── Header ── */}
+      <div style={{ background: "#2c3e50", color: "#fff", padding: "10px 16px", borderRadius: "4px 4px 0 0", fontWeight: 600, fontSize: 14 }}>
+        Manage Quiz
+      </div>
+
+      <div style={{ border: "1px solid #ddd", borderTop: "none", background: "#fff", padding: 16 }}>
+        {/* ── Filter Row ── */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 12, alignItems: "end", marginBottom: 16 }}>
+          <div>
+            <label style={labelStyle}>Curriculum: <span style={{ color: "red" }}>*</span></label>
+            {metaLoading ? (
+              <select style={selectStyle} disabled><option>Loading...</option></select>
+            ) : (
+              <select style={selectStyle} value={selectedCurriculum} onChange={e => setSelectedCurriculum(e.target.value)}>
+                <option value="">Select Curriculum</option>
+                {curriculums.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            )}
+          </div>
+          <div>
+            <label style={labelStyle}>Term: <span style={{ color: "red" }}>*</span></label>
+            <select style={selectStyle} value={selectedTerm} onChange={e => setSelectedTerm(e.target.value)} disabled={!selectedCurriculum}>
+              <option value="">Select Term</option>
+              {terms.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>Course: <span style={{ color: "red" }}>*</span></label>
+            <select style={selectStyle} value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)} disabled={!selectedTerm}>
+              <option value="">Select Course</option>
+              {courses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </div>
+          <button
+            onClick={() => { if (!selectedCourse) { toast.warn("Please select a Course first."); return; } setShowAddModal(true); }}
+            style={{ background: "#2980b9", color: "#fff", border: "none", borderRadius: 4, padding: "7px 14px", cursor: "pointer", fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", alignSelf: "end", marginTop: 19 }}>
+            + Add Quiz
+          </button>
+        </div>
+
+        {/* ── Loading indicator ── */}
+        {loading && (
+          <div style={{ textAlign: "center", padding: "20px 0", color: "#888", fontSize: 13 }}>Loading quizzes...</div>
+        )}
+
+        {/* ── Table ── */}
+        {!loading && <SimpleTable data={quizzes} columns={columns as any} />}
+      </div>
+
+      {/* ═══ MODAL — Add Quiz ═══ */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] overflow-auto">
-            <FixedAddQuizPage
-              initialBatchId={Number(selectedBatch)}
-              initialSemesterId={Number(selectedTerm)}
-              initialCourseId={Number(selectedCourse)}
-              onSuccess={() => {
-                setShowAddModal(false);
-                loadQuizzes();
-              }}
-              onCancel={() => setShowAddModal(false)}
-            />
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
+          <div style={{ background: "#fff", borderRadius: 8, width: "90%", maxWidth: 800, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 8px 32px rgba(0,0,0,0.25)" }}>
+            <div style={{ background: "#2c3e50", color: "#fff", padding: "10px 16px", borderRadius: "8px 8px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>Create New Quiz</span>
+              <button onClick={() => setShowAddModal(false)} style={{ background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer", lineHeight: 1 }}>×</button>
+            </div>
+            <div style={{ padding: 20 }}>
+              <FixedAddQuizPage
+                onSuccess={handleAddSuccess}
+                onCancel={() => setShowAddModal(false)}
+                initialBatchId={selectedCurriculum ? Number(selectedCurriculum) : undefined}
+                initialSemesterId={selectedTerm ? Number(selectedTerm) : undefined}
+                initialCourseId={selectedCourse ? Number(selectedCourse) : undefined}
+              />
+            </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
+
+export default ManageQuizPage;

@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { useManageQuizService } from "../../../services/ems/manageQuizService";
+import axiosInstance from "../../../utils/api";
+import { ApiEndpoint } from "../../../utils/ApiEndpoint/emsapiEndpoint";
 import type { CreateQuizPayload, MetaOption } from "../../../types/ems/quiz";
 
 interface FixedAddQuizPageProps {
@@ -11,14 +12,19 @@ interface FixedAddQuizPageProps {
   onCancel?: () => void;
 }
 
+// Helper: safely extract an array from varied API response shapes
+const extractArray = (res: any): any[] => {
+  const d = res?.data?.data ?? res?.data;
+  return Array.isArray(d) ? d : [];
+};
+
 const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
   initialBatchId,
-  initialSemesterId, 
+  initialSemesterId,
   initialCourseId,
   onSuccess,
-  onCancel
+  onCancel,
 }) => {
-  const service = useManageQuizService();
   const navigate = useNavigate();
   const userId = 1;
 
@@ -28,9 +34,9 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
     created_by: userId,
     section_ids: [],
     topic_ids: [],
-    academic_batch_id: 0,
-    semester_id: 0,
-    crs_id: 0,
+    academic_batch_id: initialBatchId ?? 0,
+    semester_id: initialSemesterId ?? 0,
+    crs_id: initialCourseId ?? 0,
     marks_flag: 0,
     co_map_flag: 0,
     bl_map_flag: 0,
@@ -38,7 +44,7 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
     shuffle_questions: 0,
     shuffle_options: 0,
     answer_key_share_flag: 0,
-    status: 1
+    status: 1,
   });
 
   const [academicBatches, setAcademicBatches] = useState<MetaOption[]>([]);
@@ -55,108 +61,87 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
   const [loadingTopics, setLoadingTopics] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadBatches = useCallback(async () => {
+  // ── Load batches once on mount ─────────────────────────────────────────
+  const batchesLoadedRef = useRef(false);
+  useEffect(() => {
+    if (batchesLoadedRef.current) return;
+    batchesLoadedRef.current = true;
     setLoadingBatches(true);
     setError(null);
-    try {
-      const data = await service.getMetaCurriculums();
-      setAcademicBatches(data as MetaOption[]);
-    } catch (err: any) {
-      setError("Failed to load batches");
-    } finally {
-      setLoadingBatches(false);
-    }
-  }, [service]);
+    axiosInstance.get(ApiEndpoint.quiz.meta.curriculums)
+      .then((res) => {
+        const d = extractArray(res);
+        setAcademicBatches(d.map((x: any) => ({ id: x.academic_batch_id, label: `${x.academic_batch_desc} (${x.academic_year})`, ...x })));
+        setLoadingBatches(false);
+      })
+      .catch(() => {
+        setError("Failed to load batches");
+        setLoadingBatches(false);
+      });
+  }, []);
 
-  const loadSemesters = useCallback(async (batchId?: number) => {
-    if (!batchId) {
-      setSemesters([]);
-      return;
-    }
+  // ── Load semesters when batch changes ─────────────────────────────────
+  const prevBatch = useRef<number>(0);
+  useEffect(() => {
+    if (prevBatch.current === form.academic_batch_id) return;
+    prevBatch.current = form.academic_batch_id;
+    if (!form.academic_batch_id) { setSemesters([]); setCourses([]); setSections([]); setTopics([]); return; }
     setLoadingSemesters(true);
-    try {
-      const data = await service.getMetaTerms(batchId);
-      setSemesters(data as MetaOption[]);
-    } catch (err: any) {
-      setError("Failed to load semesters");
-    } finally {
-      setLoadingSemesters(false);
-    }
-  }, [service]);
+    axiosInstance.get(ApiEndpoint.quiz.meta.terms, { params: { academic_batch_id: form.academic_batch_id } })
+      .then((res) => {
+        const d = extractArray(res);
+        setSemesters(d.map((x: any) => ({ id: x.semester_id, label: `${x.semester} - ${x.semester_desc}`, ...x })));
+        setLoadingSemesters(false);
+      })
+      .catch(() => {
+        setSemesters([]);
+        setLoadingSemesters(false);
+      });
+  }, [form.academic_batch_id]);
 
-  const loadCourses = useCallback(async (batchId?: number, semId?: number) => {
-    if (!batchId || !semId) {
-      setCourses([]);
-      return;
-    }
+  // ── Load courses + sections when term changes ──────────────────────────
+  const prevTerm = useRef<number>(0);
+  useEffect(() => {
+    if (prevTerm.current === form.semester_id) return;
+    prevTerm.current = form.semester_id;
+    if (!form.academic_batch_id || !form.semester_id) { setCourses([]); setSections([]); setTopics([]); return; }
+    const params = { academic_batch_id: form.academic_batch_id, semester_id: form.semester_id };
     setLoadingCourses(true);
-    try {
-      const data = await service.getMetaCourses(batchId, semId);
-      setCourses(data as MetaOption[]);
-    } catch (err: any) {
-      setError("Failed to load courses");
-    } finally {
-      setLoadingCourses(false);
-    }
-  }, [service]);
-
-  const loadSections = useCallback(async (batchId?: number, semId?: number) => {
-    if (!batchId || !semId) {
-      setSections([]);
-      return;
-    }
     setLoadingSections(true);
-    try {
-      const data = await service.getMetaSections(batchId, semId);
-      setSections(data as MetaOption[]);
-    } catch (err: any) {
-      setError("Failed to load sections");
-    } finally {
+    Promise.all([
+      axiosInstance.get(ApiEndpoint.quiz.meta.courses, { params }),
+      axiosInstance.get(ApiEndpoint.quiz.meta.sections, { params }),
+    ]).then(([cRes, sRes]) => {
+      setCourses(extractArray(cRes).map((x: any) => ({ id: x.crs_id, label: `${x.crs_code} - ${x.crs_title}`, ...x })));
+      setSections(extractArray(sRes).map((x: any) => ({ id: x.section_id, label: x.section, ...x })));
+      setLoadingCourses(false);
       setLoadingSections(false);
-    }
-  }, [service]);
+    }).catch(() => {
+      setCourses([]);
+      setSections([]);
+      setLoadingCourses(false);
+      setLoadingSections(false);
+    });
+  }, [form.semester_id]);
 
-  const loadTopics = useCallback(async (batchId: number, semId: number, crsId: number) => {
+  // ── Load topics when course changes ───────────────────────────────────
+  const prevCourse = useRef<number>(0);
+  useEffect(() => {
+    if (prevCourse.current === form.crs_id) return;
+    prevCourse.current = form.crs_id;
+    if (!form.academic_batch_id || !form.semester_id || !form.crs_id) { setTopics([]); return; }
     setLoadingTopics(true);
-    try {
-      const data = await service.getMetaTopics(batchId, semId, crsId);
-      setTopics(data as MetaOption[]);
-    } catch (err: any) {
-      setError("Failed to load topics");
-    } finally {
+    axiosInstance.get(ApiEndpoint.quiz.meta.topics, {
+      params: { academic_batch_id: form.academic_batch_id, semester_id: form.semester_id, crs_id: form.crs_id },
+    }).then((res) => {
+      const d = extractArray(res);
+      setTopics(d.map((x: any) => ({ id: x.topic_id || x.id, label: x.topic_title || x.topic_code || `Topic ${x.topic_id || x.id}`, ...x })));
       setLoadingTopics(false);
-    }
-  }, [service]);
-
-  useEffect(() => {
-    loadBatches();
-    if (initialBatchId) {
-      setForm((prev: CreateQuizPayload) => ({ ...prev, academic_batch_id: initialBatchId }));
-    }
-    if (initialSemesterId) {
-      setForm((prev: CreateQuizPayload) => ({ ...prev, semester_id: initialSemesterId })); 
-    }
-    if (initialCourseId) {
-      setForm((prev: CreateQuizPayload) => ({ ...prev, crs_id: initialCourseId }));
-    }
-  }, [initialBatchId, initialSemesterId, initialCourseId, loadBatches]);
-
-  useEffect(() => {
-    loadSemesters(form.academic_batch_id);
-  }, [form.academic_batch_id, loadSemesters]);
-
-  useEffect(() => {
-    loadCourses(form.academic_batch_id, form.semester_id);
-    loadSections(form.academic_batch_id, form.semester_id);
-  }, [form.academic_batch_id, form.semester_id, loadCourses, loadSections]);
-
-  useEffect(() => {
-    if (form.academic_batch_id && form.semester_id && form.crs_id) {
-      loadTopics(form.academic_batch_id, form.semester_id, form.crs_id);
-    } else {
+    }).catch(() => {
       setTopics([]);
-    }
-  }, [form.academic_batch_id, form.semester_id, form.crs_id, loadTopics]);
+      setLoadingTopics(false);
+    });
+  }, [form.crs_id]);
 
   const handleSubmit = async () => {
     if (!form.quiz_title.trim() || !form.duration || form.duration === "0") {
@@ -168,26 +153,20 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
       return;
     }
     if (form.section_ids.length === 0 && form.topic_ids.length === 0) {
-      if (!window.confirm('No sections or topics selected. Continue anyway?')) return;
+      if (!window.confirm("No sections or topics selected. Continue anyway?")) return;
     }
-
     setLoading(true);
     try {
-      await service.createQuiz(form);
+      await axiosInstance.post(ApiEndpoint.quiz.create, form);
       alert("Quiz created successfully!");
       if (onSuccess) onSuccess();
       if (onCancel) onCancel();
-    } catch (error: any) {
-      console.error("Create failed:", error);
-      alert(`Create failed: ${error.response?.data?.detail || error.message || 'Unknown error'}`);
+    } catch (err: any) {
+      console.error("Create failed:", err);
+      alert(`Create failed: ${err.response?.data?.detail || err.message || "Unknown error"}`);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleRetry = () => {
-    setError(null);
-    loadBatches();
   };
 
   if (error && academicBatches.length === 0) {
@@ -197,8 +176,8 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
           <div className="text-4xl mb-4">⚠️</div>
           <h2 className="text-xl font-bold text-gray-800 mb-2">Failed to load curriculum data</h2>
           <p className="text-gray-600 mb-6 max-w-md">{error}</p>
-          <button 
-            onClick={handleRetry}
+          <button
+            onClick={() => { batchesLoadedRef.current = false; setError(null); }}
             className="bg-[#1f4e5f] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#163a48] transition-all"
           >
             🔄 Retry
@@ -212,8 +191,8 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
     <div className="p-6">
       <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold flex justify-between items-center">
         <span>Create New Quiz</span>
-        <button 
-          onClick={() => navigate('/ems/manageQuiz')}
+        <button
+          onClick={() => navigate("/ems/manageQuiz")}
           className="text-white hover:opacity-75 px-3 py-1 rounded text-sm bg-white/10"
         >
           ← Back
@@ -251,13 +230,17 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
             <select
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
               value={form.academic_batch_id || ""}
-              onChange={(e) => setForm({ ...form, academic_batch_id: Number(e.target.value) })}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setForm({ ...form, academic_batch_id: val, semester_id: 0, crs_id: 0, section_ids: [], topic_ids: [] });
+                prevBatch.current = 0; // allow useEffect to run
+              }}
               disabled={loadingBatches}
             >
               <option value="">Select Batch</option>
               {academicBatches.map((batch) => (
                 <option key={batch.id} value={batch.id}>
-                  {batch.academic_batch_desc} ({batch.academic_year})
+                  {(batch as any).label || (batch as any).academic_batch_desc || `Batch ${batch.id}`}
                 </option>
               ))}
             </select>
@@ -270,13 +253,17 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
             <select
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
               value={form.semester_id || ""}
-              onChange={(e) => setForm({ ...form, semester_id: Number(e.target.value) })}
-              disabled={loadingSemesters}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setForm({ ...form, semester_id: val, crs_id: 0, section_ids: [], topic_ids: [] });
+                prevTerm.current = 0; // allow useEffect to run
+              }}
+              disabled={!form.academic_batch_id || loadingSemesters}
             >
               <option value="">Select Semester</option>
               {semesters.map((sem) => (
                 <option key={sem.id} value={sem.id}>
-                  {sem.name || sem.semester_desc || sem.semester || `Sem ${sem.id}`}
+                  {(sem as any).label || (sem as any).semester_desc || (sem as any).semester || `Sem ${sem.id}`}
                 </option>
               ))}
             </select>
@@ -289,13 +276,17 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
             <select
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
               value={form.crs_id || ""}
-              onChange={(e) => setForm({ ...form, crs_id: Number(e.target.value) })}
-              disabled={loadingCourses}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                setForm({ ...form, crs_id: val, topic_ids: [] });
+                prevCourse.current = 0; // allow useEffect to run
+              }}
+              disabled={!form.semester_id || loadingCourses}
             >
               <option value="">Select Course</option>
               {courses.map((course) => (
                 <option key={course.id} value={course.id}>
-                  {course.name || course.crs_title || course.crs_code || `Course ${course.id}`}
+                  {(course as any).label || (course as any).crs_title || `Course ${course.id}`}
                 </option>
               ))}
             </select>
@@ -310,14 +301,14 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 h-32 focus:outline-none disabled:opacity-50"
               value={form.section_ids.map(String)}
               onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, (option: any) => Number(option.value));
+                const selected = Array.from(e.target.selectedOptions, (opt: any) => Number(opt.value));
                 setForm({ ...form, section_ids: selected });
               }}
               disabled={loadingSections}
             >
               {sections.map((section) => (
                 <option key={section.id} value={section.id}>
-                  {section.name || section.section || `Section ${section.id}`}
+                  {(section as any).label || (section as any).section || `Section ${section.id}`}
                 </option>
               ))}
             </select>
@@ -335,14 +326,14 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
               className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 h-32 focus:outline-none disabled:opacity-50"
               value={form.topic_ids.map(String)}
               onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, (option: any) => Number(option.value));
+                const selected = Array.from(e.target.selectedOptions, (opt: any) => Number(opt.value));
                 setForm({ ...form, topic_ids: selected });
               }}
               disabled={loadingTopics}
             >
               {topics.map((topic) => (
                 <option key={topic.id} value={topic.id}>
-                  {topic.name || topic.topic_title || topic.topic_code || `Topic ${topic.id}`}
+                  {(topic as any).label || (topic as any).topic_title || `Topic ${topic.id}`}
                 </option>
               ))}
             </select>
@@ -353,51 +344,27 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
 
           <div className="md:col-span-2 lg:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.co_map_flag} 
-                onChange={(e) => setForm({ ...form, co_map_flag: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.co_map_flag} onChange={(e) => setForm({ ...form, co_map_flag: e.target.checked ? 1 : 0 })} />
               CO Mapping
             </label>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.bl_map_flag} 
-                onChange={(e) => setForm({ ...form, bl_map_flag: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.bl_map_flag} onChange={(e) => setForm({ ...form, bl_map_flag: e.target.checked ? 1 : 0 })} />
               Bloom's Mapping
             </label>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.shuffle_questions} 
-                onChange={(e) => setForm({ ...form, shuffle_questions: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.shuffle_questions} onChange={(e) => setForm({ ...form, shuffle_questions: e.target.checked ? 1 : 0 })} />
               Shuffle Questions
             </label>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.shuffle_options} 
-                onChange={(e) => setForm({ ...form, shuffle_options: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.shuffle_options} onChange={(e) => setForm({ ...form, shuffle_options: e.target.checked ? 1 : 0 })} />
               Shuffle Options
             </label>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.practice_quiz} 
-                onChange={(e) => setForm({ ...form, practice_quiz: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.practice_quiz} onChange={(e) => setForm({ ...form, practice_quiz: e.target.checked ? 1 : 0 })} />
               Practice Quiz
             </label>
             <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input 
-                type="checkbox" 
-                checked={!!form.answer_key_share_flag} 
-                onChange={(e) => setForm({ ...form, answer_key_share_flag: e.target.checked ? 1 : 0 })} 
-              />
+              <input type="checkbox" checked={!!form.answer_key_share_flag} onChange={(e) => setForm({ ...form, answer_key_share_flag: e.target.checked ? 1 : 0 })} />
               Share Answer Key
             </label>
           </div>
@@ -420,19 +387,11 @@ const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
           </button>
           <button
             className="bg-gray-500 hover:bg-gray-600 text-white px-8 py-2.5 rounded-lg font-medium transition-colors"
-            onClick={() => navigate('/ems/manageQuiz')}
+            onClick={() => { if (onCancel) onCancel(); else navigate("/ems/manageQuiz"); }}
             disabled={loading}
           >
             Cancel
           </button>
-          {error && (
-            <button
-              onClick={handleRetry}
-              className="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2.5 rounded-lg font-medium transition-colors"
-            >
-              Retry Load
-            </button>
-          )}
         </div>
       </div>
     </div>

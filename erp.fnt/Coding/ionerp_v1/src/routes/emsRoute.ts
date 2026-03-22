@@ -104,6 +104,7 @@ import TimetableListPage from "../pages/ems/configuration/timetable/timetableLis
 
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
+import AttendanceReportPage from "../pages/ems/attendanceReport/AttendanceReportPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 import CurriculumManagementPage from "../pages/CurriculumManagement/CurriculumManagementPage";
 import AttendanceManagementPage from "../pages/AttendanceManagement/AttendanceManagementPage";
@@ -256,6 +257,12 @@ export const EMSROUTE = [
         href: "send-announcement",
         roles: [],
         element: SendAnnouncementPage,
+      },
+      {
+        name: "Attendance Report",
+        href: "attendance-report",
+        roles: [],
+        element: AttendanceReportPage,
       },
       {
         name: "Manage Assignment",

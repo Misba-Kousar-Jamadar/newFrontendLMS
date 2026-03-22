@@ -1,20 +1,8 @@
-export interface MetaOption {
-  id: number;
-  name?: string;
-  academic_batch_desc?: string;
-  academic_year?: string;
-  semester?: string;
-  semester_desc?: string;
-  crs_title?: string;
-  crs_code?: string;
-  section?: string;
-  topic_title?: string;
-  topic_code?: string;
-}
+// Types for Quiz feature
 
 export interface CreateQuizPayload {
   quiz_title: string;
-  duration: string;
+  duration: string | number;
   created_by: number;
   section_ids: number[];
   topic_ids: number[];
@@ -31,61 +19,82 @@ export interface CreateQuizPayload {
   status: number;
 }
 
-export interface Quiz {
-  quiz_id: number;
+// Generic meta option shape — fields are optional since different endpoints return different shapes
+export interface MetaOption {
+  id: number;
+  name?: string;
+  // Academic batch fields
+  academic_batch_desc?: string;
+  academic_year?: string;
+  // Semester fields
+  semester_desc?: string;
+  semester?: string;
+  // Course fields
+  crs_title?: string;
+  crs_code?: string;
+  // Section fields
+  section?: string;
+  // Topic fields
+  topic_title?: string;
+  topic_code?: string;
+}
+
+// The API returns { quiz: {...}, questions: [...] } — so QuizDetails wraps the quiz info
+export interface QuizInfo {
+  id: number;
   quiz_title: string;
-  duration?: string;
-  academic_batch_id?: number;
-  semester_id?: number;
-  crs_id?: number;
+  duration: string | number;
   quiz_date?: string;
   quiz_time?: string;
-  status: number;
   created_by: number;
-  created_date?: string;
-  question_count?: number;
-  student_count?: number;
-  started_count?: number;
-  answer_count?: number;
+  academic_batch_id: number;
+  semester_id: number;
+  crs_id: number;
+  section_ids?: number[];
+  topic_ids?: number[];
+  marks_flag?: number;
+  co_map_flag?: number;
+  bl_map_flag?: number;
+  practice_quiz?: number;
+  shuffle_questions?: number;
+  shuffle_options?: number;
+  answer_key_share_flag?: number;
+  status?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+// The top-level response from getQuizDetails has a nested `quiz` object
+export interface QuizDetails {
+  quiz: QuizInfo;
+  questions?: QuizQuestion[];
 }
 
 export interface QuizStudent {
-  quiz_student_map_id?: number;
-  quiz_id: number;
-  ssd_id: number;
-  student_usn: string;
+  id: number;
   student_name?: string;
-  answer_count: number;
-}
-
-export interface QuizDetails {
-  quiz: Quiz;
-  section_ids: number[];
-  topic_ids: number[];
-  questions: QuizQuestion[];
-  students: QuizStudent[];
-  started_count: number;
-  answers_count: number;
-  is_edit_blocked: boolean;
+  usn?: string;
+  roll_no?: string;
+  section?: string;
+  score?: number | null;
+  status?: string;
 }
 
 export interface QuizQuestionOption {
-  qq_option_id?: number;
-  option_value: string;
-  is_answer: number;
-  explanation?: string;
+  option_text: string;
+  is_correct: boolean;
 }
 
 export interface QuizQuestion {
+  id: number;
   qq_id: number;
-  quiz_id: number;
-  main_que_code?: string;
-  sub_que_code?: string;
-  question: string;
-  question_type: number;
+  question_text: string;
   marks?: number;
-  options: QuizQuestionOption[];
-  clo_ids: number[];
-  bloom_ids: number[];
+  clo_id?: number;
+  bloom_id?: number;
+  topic_id?: number;
+  options?: QuizQuestionOption[];
 }
 
+// Alias so ManageQuizPage can import { Quiz } — maps to QuizInfo for backwards compatibility
+export type Quiz = QuizInfo;

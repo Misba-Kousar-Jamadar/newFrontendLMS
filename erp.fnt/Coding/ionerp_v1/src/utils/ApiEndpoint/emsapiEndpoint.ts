@@ -75,10 +75,8 @@ export const ApiEndpoint = {
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
 
-  // ✅ FIXED: Topic Management Endpoints
   topic: {
-    // ✅ Add leading slash if missing
-    curriculumList: "/api/v1/topic/curriculum_list",  // Note the leading /
+    curriculumList: "/api/v1/topic/curriculum_list",  
     semesterList: "/api/v1/topic/semester_list",
     courseList: "/api/v1/topic/course_list",
     sectionList: "/api/v1/topic/section_list_post",
@@ -117,6 +115,34 @@ export const ApiEndpoint = {
     syncRange: (id: number) => `/api/v1/timetable/${id}/sync-range`,
     exportPdf: "/api/v1/comman_function/timetable/export-pdf",
     getTimetables: "/api/v1/timetable/timetables",
+  },
+
+quiz: {
+    list: "api/v1/manage-quiz/list",
+    details: (id: number) => `/api/v1/manage-quiz/${id}`,
+    create: "/api/v1/manage-quiz/create",
+    update: (id: number) => `/api/v1/manage-quiz/${id}`,
+    delete: (id: number) => `/api/v1/manage-quiz/${id}`,
+    question: {
+      create: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/question`,
+      update: (qq_id: number) => `/api/v1/manage-quiz/question/${qq_id}`,
+      delete: (qq_id: number) => `/api/v1/manage-quiz/question/${qq_id}`,
+    },
+    share: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/share`,
+    students: (quiz_id: number) => `/api/v1/manage-quiz/${quiz_id}/students`,
+    
+      curriculumList: "/api/v1/topic/curriculum_list",  
+    semesterList: "/api/v1/topic/semester_list",
+    courseList: "/api/v1/topic/course_list",
+    sectionList: "/api/v1/topic/section_list_post",
+      topics: "/api/v1/manage-quiz/meta/topics",
+      options: "/api/v1/manage-quiz/meta/options"
+    
+  },
+
+  studentAssignmentReport: {
+    assignmentList: "api/v1/student_assignment/assignment_list",
+    report: "api/v1/student_assignment/report"
   },
 
 } as const;

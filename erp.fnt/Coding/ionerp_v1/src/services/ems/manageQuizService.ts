@@ -28,7 +28,7 @@ export const useManageQuizService = () => {
 
 // Meta dropdowns - FIXED: Use GET axios like topicService.ts (POST was failing on GET backend endpoints)
   const getMetaCurriculums = async () => {
-    const res: any = await customApiCall(ApiEndpoint.quiz.meta.curriculums, 'get');
+    const res: any = await customApiCall(ApiEndpoint.quiz.curriculumList, 'get');
     return res || [];
   };
 
@@ -36,7 +36,7 @@ export const useManageQuizService = () => {
     try {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.terms, { params });
+      const res: any = await axios.get(ApiEndpoint.quiz.semesterList, { params });
       console.log("✅ Terms:", res.data);
       return res.data || [];
     } catch (error) {
@@ -50,7 +50,7 @@ export const useManageQuizService = () => {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
       if (semester_id) params.semester_id = semester_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.courses, { params });
+      const res: any = await axios.get(ApiEndpoint.quiz.courseList, { params });
       console.log("✅ Courses:", res.data);
       return res.data || [];
     } catch (error) {
@@ -64,7 +64,7 @@ export const useManageQuizService = () => {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
       if (semester_id) params.semester_id = semester_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.sections, { params });
+      const res: any = await axios.get(ApiEndpoint.quiz.sectionList, { params });
       console.log("✅ Sections:", res.data);
       return res.data || [];
     } catch (error) {
@@ -76,7 +76,7 @@ export const useManageQuizService = () => {
   const getMetaTopics = async (academic_batch_id: number, semester_id: number, crs_id: number) => {
     try {
       const params = { academic_batch_id, semester_id, crs_id };
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.topics, { params });
+      const res: any = await axios.get(ApiEndpoint.quiz.topics, { params });
       console.log("✅ Topics:", res.data);
       return res.data || [];
     } catch (error) {

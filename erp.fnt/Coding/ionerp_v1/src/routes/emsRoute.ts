@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import Home from "../pages/ems/home";
+
 // import Bos from "../pages/ioncudos/configuration/bos/Bos";
 // import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
 // import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
@@ -16,7 +17,7 @@ import DepartmentPage from "../pages/ems/configuration/departmentDetail/departme
 // import AcademicBatchPage from "../pages/ems/academics/academicBatch/academicBatchPage";
 // import SemesterPage from "../pages/ems/academics/semester/semesterPage";
 // import AcademicCalenderForm from "../pages/ems/academics/academicCalendar/academicCalenderForm";
-import { Outlet } from "react-router-dom";
+//import { Outlet } from "react-router-dom";
 // import CoursePage from "../pages/ems/academics/course/coursePage";
 // import CourseForm from "../pages/ems/academics/course/courseForm";
 // import UpdateCourseForm from "../pages/ems/academics/course/updatecourseForm";
@@ -101,9 +102,12 @@ import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
 
 import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
 
+import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
-import SimpleAttendancePage from "../pages/ems/simpleAttendance/SimpleAttendancePage";
+import CurriculumManagementPage from "../pages/CurriculumManagement/CurriculumManagementPage";
+import AttendanceManagementPage from "../pages/AttendanceManagement/AttendanceManagementPage";
+import StudentAssignmentReport from "../pages/ems/studentAssignmentReport/StudentAssignmentReport";
 export const EMSROUTE = [
   {
     name: "Home",
@@ -242,6 +246,12 @@ export const EMSROUTE = [
         element: ManageQuizPage,
       },
       {
+        name: "Receive Announcement",
+        href: "receive-announcement",
+        roles: [],
+        element: ReceiveAnnouncementPage,
+      },
+      {
         name: "Send Announcement",
         href: "send-announcement",
         roles: [],
@@ -254,11 +264,34 @@ export const EMSROUTE = [
         element: ManageAssignmentPage,
       },
       {
-        name: "Simple Attendance",
-        href: "simple-attendance",
+        name: "Curriculum Management",
+        href: "curriculum-management",
         roles: [],
-        element: SimpleAttendancePage,
+        element: CurriculumManagementPage,
       },
+      {
+        name: "Attendance Management",
+        href: "attendance-management",
+        roles: [],
+        element: AttendanceManagementPage,
+      },
+    ],
+  },
+
+
+  {
+    name: "Reports",
+    href: "",
+    element: Outlet,
+    roles: [],
+    subItems: [
+      {
+        name: "Student Assignment Report",
+        href: "student-assignment-report",
+        roles: [],
+        element: StudentAssignmentReport,
+      },
+   
     ],
   },
   // {

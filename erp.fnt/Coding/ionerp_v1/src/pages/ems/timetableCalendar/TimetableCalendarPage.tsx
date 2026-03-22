@@ -146,6 +146,7 @@ const TimetableCalendarPage: React.FC = () => {
   const [selectedTerm, setSelectedTerm] = useState("");
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
+  const [selectedSectionName, setSelectedSectionName] = useState("");
 
   // ── Calendar state ─────────────────────────────────────────────────────
   const [view, setView] = useState<CalendarView>("month");
@@ -169,7 +170,7 @@ const TimetableCalendarPage: React.FC = () => {
 
   // ── Cascade Effect: Curriculum → Terms ────────────────────────────────
   useEffect(() => {
-    setSelectedTerm(""); setSelectedCourse(""); setSelectedSection("");
+    setSelectedTerm(""); setSelectedCourse(""); setSelectedSection(""); setSelectedSectionName("");
     setTerms([]); setCourses([]); setSections([]);
     if (!selectedCurriculum) return;
     axiosInstance.get("/api/v1/manage-quiz/meta/terms", { params: { academic_batch_id: Number(selectedCurriculum) } })
@@ -181,7 +182,7 @@ const TimetableCalendarPage: React.FC = () => {
 
   // ── Cascade Effect: Term → Courses ────────────────────────────────────
   useEffect(() => {
-    setSelectedCourse(""); setSelectedSection(""); setCourses([]); setSections([]);
+    setSelectedCourse(""); setSelectedSection(""); setSelectedSectionName(""); setCourses([]); setSections([]);
     if (!selectedTerm) return;
     axiosInstance.get("/api/v1/manage-quiz/meta/courses", { params: { academic_batch_id: Number(selectedCurriculum), semester_id: Number(selectedTerm) } })
       .then((r: any) => {
@@ -192,7 +193,7 @@ const TimetableCalendarPage: React.FC = () => {
 
   // ── Cascade Effect: Course → Sections ────────────────────────────────
   useEffect(() => {
-    setSelectedSection(""); setSections([]);
+    setSelectedSection(""); setSelectedSectionName(""); setSections([]);
     if (!selectedCourse) return;
     axiosInstance.get("/api/v1/manage-quiz/meta/sections", { params: { academic_batch_id: Number(selectedCurriculum), semester_id: Number(selectedTerm) } })
       .then((r: any) => {
@@ -203,24 +204,25 @@ const TimetableCalendarPage: React.FC = () => {
 
   // ── Fetch classes when section changes ────────────────────────────────
   useEffect(() => {
-    if (!selectedSection) { setClasses([]); return; }
+    if (!selectedSection || !selectedSectionName) { setClasses([]); return; }
     fetchClasses();
-  }, [selectedSection]);
+  }, [selectedSection, selectedSectionName]);
 
   const fetchClasses = useCallback(async () => {
     setLoading(true);
     try {
       const r = await axiosInstance.get<any>("/api/v1/timetable/scheduled-classes", {
-        params: { section_id: Number(selectedSection) }
+        params: { section: selectedSectionName }
       });
-      const d = r.data?.data ?? r.data;
-      const arr = Array.isArray(d) ? d : (Array.isArray(d?.items) ? d.items : []);
+      // Backend returns array directly (list endpoint with response_model=List[ScheduledClassOut])
+      const d = r.data;
+      const arr = Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []);
       setClasses(arr);
     } catch {
       toast.error("Failed to load scheduled classes.");
       setClasses([]);
     } finally { setLoading(false); }
-  }, [selectedSection]);
+  }, [selectedSection, selectedSectionName]);
 
   // ── Classes by date lookup ────────────────────────────────────────────
   const classesByDate = useMemo(() => {
@@ -444,7 +446,11 @@ const TimetableCalendarPage: React.FC = () => {
             </div>
             <div>
               <label style={labelStyle}>Section: <span style={{ color: "red" }}>*</span></label>
-              <select style={selectStyle} value={selectedSection} onChange={e => setSelectedSection(e.target.value)} disabled={!selectedCourse}>
+              <select style={selectStyle} value={selectedSection} onChange={e => {
+                const opt = sections.find(s => String(s.id) === e.target.value);
+                setSelectedSection(e.target.value);
+                setSelectedSectionName(opt?.label ?? "");
+              }} disabled={!selectedCourse}>
                 <option value="">Select Section</option>
                 {sections.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>

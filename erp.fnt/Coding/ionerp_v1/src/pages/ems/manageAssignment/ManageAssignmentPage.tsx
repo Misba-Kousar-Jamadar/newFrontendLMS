@@ -293,7 +293,13 @@ const ManageAssignmentPage: React.FC = () => {
 
   const openAdd = () => {
     if (!selectedCourse) { toast.warn("Please select a Course first."); return; }
-    setForm(defaultForm); setSelectedAssignment(null); setModalMode("add");
+    setForm({
+      ...defaultForm,
+      academic_batch_id: selectedBatch,
+      semester_id: selectedSemester,
+      crs_id: selectedCourse,
+    });
+    setSelectedAssignment(null); setModalMode("add");
   };
 
   const openEdit = async (a: Assignment) => {

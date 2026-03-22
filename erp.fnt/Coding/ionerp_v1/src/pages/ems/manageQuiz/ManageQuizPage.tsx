@@ -156,7 +156,7 @@ const ManageQuizPage: React.FC = () => {
     setSelectedTerm(""); setSelectedCourse(""); setTerms([]); setCourses([]); setQuizzes([]);
     if (!selectedCurriculum) return;
     svc.getMetaTerms(Number(selectedCurriculum)).then((data: any) => {
-      const arr = Array.isArray(data) ? data : [];
+      const arr = Array.isArray(data) ? data : (data?.data ?? []);
       setTerms(arr.map((x: any) => ({ id: x.semester_id, label: `${x.semester} - ${x.semester_desc}` })));
     }).catch(() => {});
   }, [selectedCurriculum]);
@@ -166,7 +166,7 @@ const ManageQuizPage: React.FC = () => {
     setSelectedCourse(""); setCourses([]); setQuizzes([]);
     if (!selectedTerm) return;
     svc.getMetaCourses(Number(selectedCurriculum), Number(selectedTerm)).then((data: any) => {
-      const arr = Array.isArray(data) ? data : [];
+      const arr = Array.isArray(data) ? data : (data?.data ?? []);
       setCourses(arr.map((x: any) => ({ id: x.crs_id, label: `${x.crs_code} - ${x.crs_title}` })));
     }).catch(() => {});
   }, [selectedTerm]);
@@ -301,14 +301,14 @@ const ManageQuizPage: React.FC = () => {
           </div>
           <div>
             <label style={labelStyle}>Term: <span style={{ color: "red" }}>*</span></label>
-            <select style={selectStyle} value={selectedTerm} onChange={e => setSelectedTerm(e.target.value)} disabled={!selectedCurriculum || terms.length === 0}>
+            <select style={selectStyle} value={selectedTerm} onChange={e => setSelectedTerm(e.target.value)} disabled={!selectedCurriculum}>
               <option value="">Select Term</option>
               {terms.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </div>
           <div>
             <label style={labelStyle}>Course: <span style={{ color: "red" }}>*</span></label>
-            <select style={selectStyle} value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)} disabled={!selectedTerm || courses.length === 0}>
+            <select style={selectStyle} value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)} disabled={!selectedTerm}>
               <option value="">Select Course</option>
               {courses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>

@@ -1,5 +1,5 @@
 import { useAxios } from "../../hooks/useAxios";
-import axios from "axios";
+import axiosInstance from "../../utils/api";
 import { ApiEndpoint } from "../../utils/ApiEndpoint/emsapiEndpoint";
 import type { CreateQuizPayload } from "../../types/ems/quiz";
 
@@ -10,35 +10,42 @@ export const useManageQuizService = () => {
     loader: false,
   });
 
-  // Quiz CRUD (raw axios)
+  // Quiz CRUD (axiosInstance - uses baseURL http://127.0.0.1:8000)
   const getQuizList = async (params?: any) => {
-    const res: any = await axios.get(ApiEndpoint.quiz.list, { params });
-    return res.data?.items || [];
+    const res: any = await axiosInstance.get(ApiEndpoint.quiz.list, { params });
+    return res.data?.data?.items || res.data?.items || [];
   };
 
   const createQuiz = async (payload: CreateQuizPayload) => {
-    const res: any = await axios.post(ApiEndpoint.quiz.create, payload);
+    const res: any = await axiosInstance.post(ApiEndpoint.quiz.create, payload);
     return res.data;
   };
 
   const deleteQuiz = async (id: number) => {
-    const res: any = await axios.delete(ApiEndpoint.quiz.delete(id));
+    const res: any = await axiosInstance.delete(ApiEndpoint.quiz.delete(id));
     return res.data;
   };
 
-// Meta dropdowns - FIXED: Use GET axios like topicService.ts (POST was failing on GET backend endpoints)
+  // Meta dropdowns - use axiosInstance so baseURL is applied correctly
   const getMetaCurriculums = async () => {
-    const res: any = await customApiCall(ApiEndpoint.quiz.meta.curriculums, 'get');
-    return res || [];
+    try {
+      const res: any = await axiosInstance.get(ApiEndpoint.quiz.meta.curriculums);
+      const d = res.data?.data ?? res.data;
+      return Array.isArray(d) ? d : [];
+    } catch (error) {
+      console.error("❌ Curriculums error:", error);
+      return [];
+    }
   };
 
   const getMetaTerms = async (academic_batch_id?: number) => {
     try {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.terms, { params });
+      const res: any = await axiosInstance.get(ApiEndpoint.quiz.meta.terms, { params });
       console.log("✅ Terms:", res.data);
-      return res.data || [];
+      const d = res.data?.data ?? res.data;
+      return Array.isArray(d) ? d : [];
     } catch (error) {
       console.error("❌ Terms error:", error);
       return [];
@@ -50,9 +57,10 @@ export const useManageQuizService = () => {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
       if (semester_id) params.semester_id = semester_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.courses, { params });
+      const res: any = await axiosInstance.get(ApiEndpoint.quiz.meta.courses, { params });
       console.log("✅ Courses:", res.data);
-      return res.data || [];
+      const d = res.data?.data ?? res.data;
+      return Array.isArray(d) ? d : [];
     } catch (error) {
       console.error("❌ Courses error:", error);
       return [];
@@ -64,9 +72,10 @@ export const useManageQuizService = () => {
       const params: any = {};
       if (academic_batch_id) params.academic_batch_id = academic_batch_id;
       if (semester_id) params.semester_id = semester_id;
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.sections, { params });
+      const res: any = await axiosInstance.get(ApiEndpoint.quiz.meta.sections, { params });
       console.log("✅ Sections:", res.data);
-      return res.data || [];
+      const d = res.data?.data ?? res.data;
+      return Array.isArray(d) ? d : [];
     } catch (error) {
       console.error("❌ Sections error:", error);
       return [];
@@ -76,28 +85,29 @@ export const useManageQuizService = () => {
   const getMetaTopics = async (academic_batch_id: number, semester_id: number, crs_id: number) => {
     try {
       const params = { academic_batch_id, semester_id, crs_id };
-      const res: any = await axios.get(ApiEndpoint.quiz.meta.topics, { params });
+      const res: any = await axiosInstance.get(ApiEndpoint.quiz.meta.topics, { params });
       console.log("✅ Topics:", res.data);
-      return res.data || [];
+      const d = res.data?.data ?? res.data;
+      return Array.isArray(d) ? d : [];
     } catch (error) {
       console.error("❌ Topics error:", error);
       return [];
     }
   };
 
-  // Detail methods (raw axios)
+  // Detail methods
   const getQuizDetails = async (id: number) => {
-    const res: any = await axios.get(ApiEndpoint.quiz.details(id));
+    const res: any = await axiosInstance.get(ApiEndpoint.quiz.details(id));
     return res.data || null;
   };
 
   const getStudents = async (id: number) => {
-    const res: any = await axios.get(ApiEndpoint.quiz.students(id));
+    const res: any = await axiosInstance.get(ApiEndpoint.quiz.students(id));
     return res.data || [];
   };
 
   const shareQuiz = async (id: number, payload: any) => {
-    const res: any = await axios.post(ApiEndpoint.quiz.share(id), payload);
+    const res: any = await axiosInstance.post(ApiEndpoint.quiz.share(id), payload);
     return res.data;
   };
 
@@ -115,4 +125,3 @@ export const useManageQuizService = () => {
     shareQuiz
   };
 };
-

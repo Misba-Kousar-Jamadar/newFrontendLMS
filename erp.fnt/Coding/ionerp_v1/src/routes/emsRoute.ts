@@ -102,6 +102,7 @@ import ManageQuizPage from "../pages/ems/manageQuiz/ManageQuizPage";
 import TimetableListPage from "../pages/ems/configuration/timetable/timetableListPage";
 
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
+import AttendanceReportPage from "../pages/ems/attendanceReport/AttendanceReportPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 import SimpleAttendancePage from "../pages/ems/simpleAttendance/SimpleAttendancePage";
 export const EMSROUTE = [
@@ -246,6 +247,12 @@ export const EMSROUTE = [
         href: "send-announcement",
         roles: [],
         element: SendAnnouncementPage,
+      },
+      {
+        name: "Attendance Report",
+        href: "attendance-report",
+        roles: [],
+        element: AttendanceReportPage,
       },
       {
         name: "Manage Assignment",

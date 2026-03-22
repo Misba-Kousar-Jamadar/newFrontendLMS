@@ -119,4 +119,20 @@ export const ApiEndpoint = {
     getTimetables: "/api/v1/timetable/timetables",
   },
 
+  quiz: {
+    list:    "/api/v1/manage-quiz/list",
+    create:  "/api/v1/manage-quiz/create",
+    delete:  (id: number) => `/api/v1/manage-quiz/${id}`,
+    details: (id: number) => `/api/v1/manage-quiz/${id}`,
+    students:(id: number) => `/api/v1/manage-quiz/${id}/students`,
+    share:   (id: number) => `/api/v1/manage-quiz/${id}/share`,
+    meta: {
+      curriculums: "/api/v1/manage-quiz/meta/curriculums",
+      terms:       "/api/v1/manage-quiz/meta/terms",
+      courses:     "/api/v1/manage-quiz/meta/courses",
+      sections:    "/api/v1/manage-quiz/meta/sections",
+      topics:      "/api/v1/manage-quiz/meta/topics",
+    },
+  },
+
 } as const;

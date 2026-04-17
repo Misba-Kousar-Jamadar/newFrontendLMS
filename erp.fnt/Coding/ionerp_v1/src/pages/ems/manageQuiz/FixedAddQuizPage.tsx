@@ -1,397 +1,401 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../../utils/api";
-import { ApiEndpoint } from "../../../utils/ApiEndpoint/emsapiEndpoint";
-import type { CreateQuizPayload, MetaOption } from "../../../types/ems/quiz";
+import { toast } from "react-toastify";
 
 interface FixedAddQuizPageProps {
   initialBatchId?: number;
   initialSemesterId?: number;
   initialCourseId?: number;
+
+  // ✅ NEW (safe optional labels)
+  batchLabel?: string;
+  semesterLabel?: string;
+  courseLabel?: string;
+
   onSuccess?: () => void;
   onCancel?: () => void;
 }
 
-// Helper: safely extract an array from varied API response shapes
-const extractArray = (res: any): any[] => {
-  const d = res?.data?.data ?? res?.data;
-  return Array.isArray(d) ? d : [];
-};
+const API = '/api/v1/manage_quiz';
 
 const FixedAddQuizPage: React.FC<FixedAddQuizPageProps> = ({
   initialBatchId,
   initialSemesterId,
   initialCourseId,
+  batchLabel,
+  semesterLabel,
+  courseLabel,
   onSuccess,
-  onCancel,
+  onCancel
 }) => {
-  const navigate = useNavigate();
   const userId = 1;
 
-  const [form, setForm] = useState<CreateQuizPayload>({
-    quiz_title: "",
-    duration: "",
-    created_by: userId,
-    section_ids: [],
-    topic_ids: [],
-    academic_batch_id: initialBatchId ?? 0,
-    semester_id: initialSemesterId ?? 0,
-    crs_id: initialCourseId ?? 0,
-    marks_flag: 0,
-    co_map_flag: 0,
-    bl_map_flag: 0,
-    practice_quiz: 0,
-    shuffle_questions: 0,
-    shuffle_options: 0,
-    answer_key_share_flag: 0,
-    status: 1,
-  });
+  // Form fields
+  const [quizTitle, setQuizTitle] = useState('');
+  const [batchId, setBatchId] = useState(initialBatchId || 0);
+  const [semesterId, setSemesterId] = useState(initialSemesterId || 0);
+  const [courseId, setCourseId] = useState(initialCourseId || 0);
+  const [sectionIds, setSectionIds] = useState<number[]>([]);
+  const [topicIds, setTopicIds] = useState<number[]>([]);
+  const [coMap, setCoMap] = useState(false);
+  const [blMap, setBlMap] = useState(false);
+  const [shuffleQ, setShuffleQ] = useState(false);
+  const [shuffleO, setShuffleO] = useState(false);
+  const [practiceQuiz, setPracticeQuiz] = useState(false);
+  const [shareAnswerKey, setShareAnswerKey] = useState(false);
 
-  const [academicBatches, setAcademicBatches] = useState<MetaOption[]>([]);
-  const [semesters, setSemesters] = useState<MetaOption[]>([]);
-  const [courses, setCourses] = useState<MetaOption[]>([]);
-  const [sections, setSections] = useState<MetaOption[]>([]);
-  const [topics, setTopics] = useState<MetaOption[]>([]);
+  const [quizDate, setQuizDate] = useState("");
+const [quizTime, setQuizTime] = useState("");
+const [hours, setHours] = useState(0);
+const [minutes, setMinutes] = useState(0);
+const [displayDate, setDisplayDate] = useState("");
+const [displayTime, setDisplayTime] = useState("");
+const [instructions, setInstructions] = useState("");
+const [description, setDescription] = useState("");
 
-  const [loading, setLoading] = useState(false);
+  // Dropdown data
+  const [batches, setBatches] = useState<any[]>([]);
+  const [semesters, setSemesters] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
+  const [sections, setSections] = useState<any[]>([]);
+  const [topics, setTopics] = useState<any[]>([]);
+
+  // Loading states
   const [loadingBatches, setLoadingBatches] = useState(false);
   const [loadingSemesters, setLoadingSemesters] = useState(false);
   const [loadingCourses, setLoadingCourses] = useState(false);
   const [loadingSections, setLoadingSections] = useState(false);
   const [loadingTopics, setLoadingTopics] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  // ── Load batches once on mount ─────────────────────────────────────────
-  const batchesLoadedRef = useRef(false);
+  // Use ref to prevent double-fetch in StrictMode
+  const batchesFetched = useRef(false);
+
+  // Load batches once on mount
   useEffect(() => {
-    if (batchesLoadedRef.current) return;
-    batchesLoadedRef.current = true;
+    if (batchesFetched.current) return;
+    batchesFetched.current = true;
     setLoadingBatches(true);
-    setError(null);
-    axiosInstance.get(ApiEndpoint.quiz.meta.curriculums)
-      .then((res) => {
-        const d = extractArray(res);
-        setAcademicBatches(d.map((x: any) => ({ id: x.academic_batch_id, label: `${x.academic_batch_desc} (${x.academic_year})`, ...x })));
-        setLoadingBatches(false);
-      })
-      .catch(() => {
-        setError("Failed to load batches");
-        setLoadingBatches(false);
-      });
+    axiosInstance.get(`${API}/meta/curriculums`)
+      .then((r: any) => setBatches(Array.isArray(r.data?.data) ? r.data.data : []))
+      .catch(() => {})
+      .then(() => setLoadingBatches(false), () => setLoadingBatches(false));
   }, []);
 
-  // ── Load semesters when batch changes ─────────────────────────────────
-  const prevBatch = useRef<number>(0);
+  // Load semesters when batch changes
   useEffect(() => {
-    if (prevBatch.current === form.academic_batch_id) return;
-    prevBatch.current = form.academic_batch_id;
-    if (!form.academic_batch_id) { setSemesters([]); setCourses([]); setSections([]); setTopics([]); return; }
+    if (!batchId) { setSemesters([]); setSemesterId(0); return; }
     setLoadingSemesters(true);
-    axiosInstance.get(ApiEndpoint.quiz.meta.terms, { params: { academic_batch_id: form.academic_batch_id } })
-      .then((res) => {
-        const d = extractArray(res);
-        setSemesters(d.map((x: any) => ({ id: x.semester_id, label: `${x.semester} - ${x.semester_desc}`, ...x })));
-        setLoadingSemesters(false);
-      })
-      .catch(() => {
-        setSemesters([]);
-        setLoadingSemesters(false);
-      });
-  }, [form.academic_batch_id]);
+    axiosInstance.get(`${API}/meta/terms`, { params: { academic_batch_id: batchId } })
+      .then((r: any) => { setSemesters(Array.isArray(r.data?.data) ? r.data.data : []); setSemesterId(initialSemesterId || 0); })
+      .catch(() => setSemesters([]))
+      .then(() => setLoadingSemesters(false), () => setLoadingSemesters(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId]);
 
-  // ── Load courses + sections when term changes ──────────────────────────
-  const prevTerm = useRef<number>(0);
+  // Load courses + sections when semester changes
   useEffect(() => {
-    if (prevTerm.current === form.semester_id) return;
-    prevTerm.current = form.semester_id;
-    if (!form.academic_batch_id || !form.semester_id) { setCourses([]); setSections([]); setTopics([]); return; }
-    const params = { academic_batch_id: form.academic_batch_id, semester_id: form.semester_id };
+    if (!batchId || !semesterId) { setCourses([]); setCourseId(0); setSections([]); setSectionIds([]); return; }
     setLoadingCourses(true);
     setLoadingSections(true);
-    Promise.all([
-      axiosInstance.get(ApiEndpoint.quiz.meta.courses, { params }),
-      axiosInstance.get(ApiEndpoint.quiz.meta.sections, { params }),
-    ]).then(([cRes, sRes]) => {
-      setCourses(extractArray(cRes).map((x: any) => ({ id: x.crs_id, label: `${x.crs_code} - ${x.crs_title}`, ...x })));
-      setSections(extractArray(sRes).map((x: any) => ({ id: x.section_id, label: x.section, ...x })));
-      setLoadingCourses(false);
-      setLoadingSections(false);
-    }).catch(() => {
-      setCourses([]);
-      setSections([]);
-      setLoadingCourses(false);
-      setLoadingSections(false);
-    });
-  }, [form.semester_id]);
+    axiosInstance.get(`${API}/meta/courses`, { params: { academic_batch_id: batchId, semester_id: semesterId } })
+      .then((r: any) => { setCourses(Array.isArray(r.data?.data) ? r.data.data : []); setCourseId(initialCourseId || 0); })
+      .catch(() => setCourses([]))
+      .then(() => setLoadingCourses(false), () => setLoadingCourses(false));
+    axiosInstance.get(`${API}/meta/sections`, { params: { academic_batch_id: batchId, semester_id: semesterId } })
+      .then((r: any) => { setSections(Array.isArray(r.data?.data) ? r.data.data : []); setSectionIds([]); })
+      .catch(() => setSections([]))
+      .then(() => setLoadingSections(false), () => setLoadingSections(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId, semesterId]);
 
-  // ── Load topics when course changes ───────────────────────────────────
-  const prevCourse = useRef<number>(0);
+  // Load topics when course changes
   useEffect(() => {
-    if (prevCourse.current === form.crs_id) return;
-    prevCourse.current = form.crs_id;
-    if (!form.academic_batch_id || !form.semester_id || !form.crs_id) { setTopics([]); return; }
+    if (!batchId || !semesterId || !courseId) { setTopics([]); setTopicIds([]); return; }
     setLoadingTopics(true);
-    axiosInstance.get(ApiEndpoint.quiz.meta.topics, {
-      params: { academic_batch_id: form.academic_batch_id, semester_id: form.semester_id, crs_id: form.crs_id },
-    }).then((res) => {
-      const d = extractArray(res);
-      setTopics(d.map((x: any) => ({ id: x.topic_id || x.id, label: x.topic_title || x.topic_code || `Topic ${x.topic_id || x.id}`, ...x })));
-      setLoadingTopics(false);
-    }).catch(() => {
-      setTopics([]);
-      setLoadingTopics(false);
-    });
-  }, [form.crs_id]);
+    axiosInstance.get(`${API}/meta/topics`, { params: { academic_batch_id: batchId, semester_id: semesterId, crs_id: courseId } })
+      .then((r: any) => { setTopics(Array.isArray(r.data?.data) ? r.data.data : []); setTopicIds([]); })
+      .catch(() => setTopics([]))
+      .then(() => setLoadingTopics(false), () => setLoadingTopics(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId, semesterId, courseId]);
 
+  
   const handleSubmit = async () => {
-    if (!form.quiz_title.trim() || !form.duration || form.duration === "0") {
-      alert("Please fill Quiz Title and Duration");
-      return;
-    }
-    if (!form.academic_batch_id || !form.semester_id || !form.crs_id) {
-      alert("Please select Batch, Semester, and Course");
-      return;
-    }
-    if (form.section_ids.length === 0 && form.topic_ids.length === 0) {
-      if (!window.confirm("No sections or topics selected. Continue anyway?")) return;
-    }
-    setLoading(true);
-    try {
-      await axiosInstance.post(ApiEndpoint.quiz.create, form);
-      alert("Quiz created successfully!");
-      if (onSuccess) onSuccess();
-      if (onCancel) onCancel();
-    } catch (err: any) {
-      console.error("Create failed:", err);
-      alert(`Create failed: ${err.response?.data?.detail || err.message || "Unknown error"}`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const finalDuration = hours * 60 + minutes;
 
-  if (error && academicBatches.length === 0) {
-    return (
-      <div className="p-6 flex flex-col items-center justify-center min-h-[400px]">
-        <div className="text-center">
-          <div className="text-4xl mb-4">⚠️</div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Failed to load curriculum data</h2>
-          <p className="text-gray-600 mb-6 max-w-md">{error}</p>
-          <button
-            onClick={() => { batchesLoadedRef.current = false; setError(null); }}
-            className="bg-[#1f4e5f] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#163a48] transition-all"
-          >
-            🔄 Retry
-          </button>
-        </div>
-      </div>
-    );
+  if (!quizTitle.trim()) {
+    toast.warning('Quiz Title is required');
+    return;
   }
 
+  if (finalDuration <= 0) {
+    toast.warning('Duration must be greater than 0');
+    return;
+  }
+
+  if (!batchId || !semesterId || !courseId) {
+    toast.warning('Please select Batch, Semester, and Course');
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    await axiosInstance.post(`${API}/create`, {
+      quiz_title: quizTitle.trim(),
+
+      academic_batch_id: batchId,
+      semester_id: semesterId,
+      crs_id: courseId,
+
+      quiz_date: quizDate,
+      quiz_time: quizTime || null,
+
+      duration: String(finalDuration),
+
+      section_ids: sectionIds,
+      topic_ids: topicIds,
+
+      display_date: displayDate || quizDate,
+      display_time: displayTime || quizTime,
+
+      quiz_instruction: instructions || "",
+      quiz_description: description || "",
+
+      co_map_flag: coMap ? 1 : 0,
+      bl_map_flag: blMap ? 1 : 0,
+      shuffle_questions: shuffleQ ? 1 : 0,
+      shuffle_options: shuffleO ? 1 : 0,
+      practice_quiz: practiceQuiz ? 1 : 0,
+      answer_key_share_flag: shareAnswerKey ? 1 : 0,
+
+      marks_flag: 0,
+      status: 1,
+      created_by: userId
+    });
+
+    toast.success('Quiz created successfully!');
+    if (onSuccess) onSuccess();
+
+  } catch (err: any) {
+    toast.error(`Failed: ${err?.response?.data?.detail || err?.message || 'Unknown error'}`);
+  } finally {
+    setSaving(false);
+  }
+};
+
+  const selCls = "w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500 focus:outline-none disabled:opacity-50 bg-white text-gray-800";
+  const lblCls = "block text-sm font-medium text-gray-700 mb-1";
+
   return (
-    <div className="p-6">
-      <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold flex justify-between items-center">
+    <div className="p-5">
+      {/* Header */}
+      <div className="bg-[#1f4e5f] text-white px-4 py-2.5 rounded-t-lg font-semibold text-sm flex justify-between items-center">
         <span>Create New Quiz</span>
-        <button
-          onClick={() => navigate("/ems/manageQuiz")}
-          className="text-white hover:opacity-75 px-3 py-1 rounded text-sm bg-white/10"
-        >
-          ← Back
-        </button>
+        <button 
+  onClick={() => onCancel && onCancel()} 
+  className="text-white text-lg"
+>
+  &times;
+</button>
       </div>
 
-      <div className="border bg-white p-6 rounded-b-md shadow-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl">
-          <div className="lg:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Quiz Title *</label>
-            <input
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              placeholder="Enter quiz title"
-              value={form.quiz_title}
-              onChange={(e) => setForm({ ...form, quiz_title: e.target.value })}
-            />
-          </div>
+            <div className="grid grid-cols-3 gap-4 mb-4 text-sm">
+  <div><strong>Curriculum:</strong> {batchLabel}</div>
+  <div><strong>Semester:</strong> {semesterLabel}</div>
+  <div><strong>Course:</strong> {courseLabel}</div>
+</div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Duration (minutes) *</label>
-            <input
-              type="number"
-              min="1"
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              placeholder="60"
-              value={form.duration}
-              onChange={(e) => setForm({ ...form, duration: e.target.value })}
-            />
-          </div>
+      <div className="border border-gray-200 rounded-b-lg bg-white p-5">
+        <div className="grid grid-cols-3 gap-4">
+          {/* Quiz Title */}
+          <div style={{ display: "flex", gap: "20px", marginBottom: "15px" }}>
+  <div style={{ flex: 2 }}>
+    <label>Quiz Title *</label>
+    <input
+      type="text"
+      value={quizTitle}
+      onChange={(e) => setQuizTitle(e.target.value)}
+      style={{ width: "100%", padding: "8px", border: "1px solid #ccc" }}
+    />
+  </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Academic Batch {loadingBatches && <span className="text-blue-500 animate-pulse">⟳</span>}
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
-              value={form.academic_batch_id || ""}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setForm({ ...form, academic_batch_id: val, semester_id: 0, crs_id: 0, section_ids: [], topic_ids: [] });
-                prevBatch.current = 0; // allow useEffect to run
-              }}
-              disabled={loadingBatches}
-            >
-              <option value="">Select Batch</option>
-              {academicBatches.map((batch) => (
-                <option key={batch.id} value={batch.id}>
-                  {(batch as any).label || (batch as any).academic_batch_desc || `Batch ${batch.id}`}
-                </option>
-              ))}
-            </select>
-          </div>
+  <div style={{ flex: 1 }}>
+    <label>Date of Hosting *</label>
+    <input
+      type="date"
+      value={quizDate}
+      onChange={(e) => setQuizDate(e.target.value)}
+      style={{ width: "100%", padding: "8px", border: "1px solid #ccc" }}
+    />
+  </div>
+</div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Semester {loadingSemesters && <span className="text-blue-500 animate-pulse">⟳</span>}
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
-              value={form.semester_id || ""}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setForm({ ...form, semester_id: val, crs_id: 0, section_ids: [], topic_ids: [] });
-                prevTerm.current = 0; // allow useEffect to run
-              }}
-              disabled={!form.academic_batch_id || loadingSemesters}
-            >
-              <option value="">Select Semester</option>
-              {semesters.map((sem) => (
-                <option key={sem.id} value={sem.id}>
-                  {(sem as any).label || (sem as any).semester_desc || (sem as any).semester || `Sem ${sem.id}`}
-                </option>
-              ))}
-            </select>
-          </div>
+<div style={{ display: "flex", gap: "20px", marginBottom: "15px" }}>
+  <div>
+    <label>Quiz Time *</label>
+    <input
+      type="time"
+      value={quizTime}
+      onChange={(e) => setQuizTime(e.target.value)}
+      style={{ padding: "8px", border: "1px solid #ccc" }}
+    />
+  </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Course {loadingCourses && <span className="text-blue-500 animate-pulse">⟳</span>}
-            </label>
-            <select
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:opacity-50"
-              value={form.crs_id || ""}
-              onChange={(e) => {
-                const val = Number(e.target.value);
-                setForm({ ...form, crs_id: val, topic_ids: [] });
-                prevCourse.current = 0; // allow useEffect to run
-              }}
-              disabled={!form.semester_id || loadingCourses}
-            >
-              <option value="">Select Course</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {(course as any).label || (course as any).crs_title || `Course ${course.id}`}
-                </option>
-              ))}
-            </select>
-          </div>
+  <div>
+    <label>Duration *</label>
+    <div style={{ display: "flex", gap: "10px" }}>
+      <select
+  value={hours}
+  onChange={(e) => setHours(Number(e.target.value))}
+>
+  {[0, 1, 2, 3].map((h) => (
+    <option key={h} value={h}>
+      {h} HH
+    </option>
+  ))}
+</select>
 
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Sections {loadingSections && <span className="text-blue-500 animate-pulse">⟳</span>}
-            </label>
+      <select
+  value={minutes}
+  onChange={(e) => setMinutes(Number(e.target.value))}
+>
+  {[0, 15, 30, 45].map((m) => (
+    <option key={m} value={m}>
+      {m} MM
+    </option>
+  ))}
+</select>
+    </div>
+  </div>
+</div>
+
+      
+
+          {/* Sections (multi) */}
+          <div className="col-span-2">
+            <label className={lblCls}>Sections {loadingSections && <span className="text-blue-500">⟳</span>}</label>
             <select
               multiple
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 h-32 focus:outline-none disabled:opacity-50"
-              value={form.section_ids.map(String)}
-              onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, (opt: any) => Number(opt.value));
-                setForm({ ...form, section_ids: selected });
-              }}
-              disabled={loadingSections}
+              className={`${selCls} h-28`}
+              value={sectionIds.map(String)}
+              onChange={e => setSectionIds(Array.from(e.target.selectedOptions, o => Number(o.value)))}
+              disabled={!semesterId || loadingSections}
             >
-              {sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {(section as any).label || (section as any).section || `Section ${section.id}`}
-                </option>
+              {sections.map(s => (
+                <option key={s.section_id} value={s.section_id}>{s.section}</option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">
-              {form.section_ids.length} sections selected (Hold Ctrl/Cmd to select multiple)
-            </p>
+            <p className="text-xs text-gray-500 mt-1">{sectionIds.length} selected (Hold Ctrl/Cmd to select multiple)</p>
           </div>
 
-          <div className="lg:col-span-3">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Topics {loadingTopics && <span className="text-blue-500 animate-pulse">⟳</span>}
-            </label>
+          {/* Spacer */}
+          <div />
+
+          {/* Topics (multi) */}
+          <div className="col-span-3">
+            <label className={lblCls}>Topics {loadingTopics && <span className="text-blue-500">⟳</span>}</label>
             <select
               multiple
-              className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 h-32 focus:outline-none disabled:opacity-50"
-              value={form.topic_ids.map(String)}
-              onChange={(e) => {
-                const selected = Array.from(e.target.selectedOptions, (opt: any) => Number(opt.value));
-                setForm({ ...form, topic_ids: selected });
-              }}
-              disabled={loadingTopics}
+              className={`${selCls} h-28`}
+              value={topicIds.map(String)}
+              onChange={e => setTopicIds(Array.from(e.target.selectedOptions, o => Number(o.value)))}
+              disabled={!courseId || loadingTopics}
             >
-              {topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {(topic as any).label || (topic as any).topic_title || `Topic ${topic.id}`}
-                </option>
+              {topics.map(t => (
+                <option key={t.topic_id} value={t.topic_id}>{t.topic_title} ({t.topic_code})</option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">
-              {form.topic_ids.length} topics selected (Hold Ctrl/Cmd to select multiple)
-            </p>
+            <p className="text-xs text-gray-500 mt-1">{topicIds.length} selected (Hold Ctrl/Cmd to select multiple)</p>
           </div>
 
-          <div className="md:col-span-2 lg:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.co_map_flag} onChange={(e) => setForm({ ...form, co_map_flag: e.target.checked ? 1 : 0 })} />
-              CO Mapping
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.bl_map_flag} onChange={(e) => setForm({ ...form, bl_map_flag: e.target.checked ? 1 : 0 })} />
-              Bloom's Mapping
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.shuffle_questions} onChange={(e) => setForm({ ...form, shuffle_questions: e.target.checked ? 1 : 0 })} />
-              Shuffle Questions
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.shuffle_options} onChange={(e) => setForm({ ...form, shuffle_options: e.target.checked ? 1 : 0 })} />
-              Shuffle Options
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.practice_quiz} onChange={(e) => setForm({ ...form, practice_quiz: e.target.checked ? 1 : 0 })} />
-              Practice Quiz
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input type="checkbox" checked={!!form.answer_key_share_flag} onChange={(e) => setForm({ ...form, answer_key_share_flag: e.target.checked ? 1 : 0 })} />
-              Share Answer Key
-            </label>
+          {/* Display Quiz At */}
+<div className="form-group">
+  <label>Display quiz at</label>
+  <input
+    type="date"
+    value={displayDate}
+    onChange={(e) => setDisplayDate(e.target.value)}
+  />
+  <input
+    type="time"
+    value={displayTime}
+    onChange={(e) => setDisplayTime(e.target.value)}
+  />
+</div>
+
+{/* Instructions */}
+<div className="form-group">
+  <label>Quiz Instructions</label>
+  <textarea
+  value={instructions}
+  onChange={(e) => setInstructions(e.target.value)}
+  style={{
+    width: "100%",
+    minHeight: "80px",
+    border: "1px solid #ccc",
+    padding: "8px",
+    borderRadius: "4px"
+  }}
+/>
+</div>
+
+{/* Additional Info */}
+<div className="form-group">
+  <label>Additional Information</label>
+  <textarea
+    style={{
+      width: "100%",
+      minHeight: "80px",
+      border: "1px solid #ccc",
+      padding: "8px",
+      borderRadius: "4px"
+    }}
+    value={description}
+    onChange={(e) => setDescription(e.target.value)}
+  />
+</div>
+
+{/* File Upload */}
+<div className="form-group">
+  <label>Choose File</label>
+  <input type="file" />
+</div>
+
+          {/* Checkboxes */}
+          <div className="col-span-3 grid grid-cols-3 gap-3 bg-gray-50 p-4 rounded border border-gray-100">
+            {[
+              ['CO Mapping', coMap, setCoMap],
+              ["Bloom's Mapping", blMap, setBlMap],
+              ['Shuffle Questions', shuffleQ, setShuffleQ],
+              ['Shuffle Options', shuffleO, setShuffleO],
+              ['Practice Quiz', practiceQuiz, setPracticeQuiz],
+              ['Share Answer Key', shareAnswerKey, setShareAnswerKey],
+            ].map(([label, val, setter]: any) => (
+              <label key={label as string} className="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" checked={val} onChange={e => setter(e.target.checked)} className="accent-[#1f4e5f]" />
+                {label}
+              </label>
+            ))}
           </div>
         </div>
 
-        <div className="flex gap-3 mt-8 pt-6 border-t border-gray-100">
+        {/* Buttons */}
+        <div className="flex gap-3 mt-5 pt-4 border-t border-gray-100">
           <button
-            className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-8 py-2.5 rounded-lg font-medium transition-colors flex items-center gap-2"
-            disabled={loading}
             onClick={handleSubmit}
+            disabled={saving}
+            className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-6 py-2 rounded text-sm font-medium flex items-center gap-2"
           >
-            {loading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                Creating...
-              </>
-            ) : (
-              "Create Quiz"
-            )}
+            {saving ? <><span className="animate-spin">⟳</span> Creating...</> : 'Create Quiz'}
           </button>
           <button
-            className="bg-gray-500 hover:bg-gray-600 text-white px-8 py-2.5 rounded-lg font-medium transition-colors"
-            onClick={() => { if (onCancel) onCancel(); else navigate("/ems/manageQuiz"); }}
-            disabled={loading}
-          >
-            Cancel
-          </button>
+  onClick={() => onCancel && onCancel()}
+  className="bg-gray-400 text-white px-4 py-2 rounded"
+>
+  Cancel
+</button>
         </div>
       </div>
     </div>

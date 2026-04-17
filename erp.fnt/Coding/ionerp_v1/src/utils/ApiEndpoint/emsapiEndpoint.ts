@@ -1,5 +1,5 @@
 export const ApiEndpoint = {
-  login: "api/v1/auth/login",
+  login: "api/v1/staff_student_login/staff_login",
   change_password: "api/v1/auth/change-password",
   FORGOT_PASSWORD: "api/v1/auth/forgot-password",
   master_soft_delete: "comman_function/soft_delete",
@@ -43,7 +43,7 @@ export const ApiEndpoint = {
     upload_gc_csv: "grade_card_no/upload_gc_csv",
     fetch_gc: "grade_card_no/fetch_gc",
   },
-  
+
   allMaster: {
     get_all_masters_list: "all_master/all_masters_list",
     get_all_org_info: "",
@@ -75,51 +75,31 @@ export const ApiEndpoint = {
     saveAcadamicBatch: "academic_batch/save_academic_batch",
   },
 
-  topic: {
-    curriculumList: "/api/v1/topic/curriculum_list",  
-    semesterList: "/api/v1/topic/semester_list",
-    courseList: "/api/v1/topic/course_list",
-    sectionList: "/api/v1/topic/section_list_post",
-    importTopic: "/api/v1/topic/import_topic",
-    topicList: "/api/v1/topic/topic_list",
-    deleteTopic: "/api/v1/topic/delete_topic",
-    updateTopic: "/api/v1/topic/update_topic",
-    instructorList: "/api/v1/topic/instructor_list",
-    updateInstructor: "/api/v1/topic/update_instructor",
-    cudosTopics: "/api/v1/topic/cudos_topics",
-    importCudosTopics: "/api/v1/topic/import_cudos_topics",
-    topicSchedules: "/api/v1/topic/topic_schedules",
-    updateSchedule: "/api/v1/topic/update_schedule",
-    addSchedule: "/api/v1/topic/add_schedule",
-    addExtraClass: "/api/v1/topic/add_extra_class",
-    updateMapping: "/api/v1/topic/update_mapping",
-    addNewTopic: "/api/v1/topic/add_new_topic",
+   topic: {
+    curriculumList: "api/v1/topic_management/curriculum_list",
+    semesterList: "api/v1/topic_management/semester_list",
+    courseList: "api/v1/topic_management/course_list",
+    sectionList: "api/v1/topic_management/section_list_post",
+    topicList: "api/v1/topic_management/topic_list",
+    topicsToImport: "api/v1/topic_management/topics-to-import",
+    importTopics: "api/v1/topic_management/import-topics",
+    importTopic: "api/v1/topic_management/import_topic",
+    importAllTopics: "api/v1/topic_management/import_all_topics",
+    bulkImportTopics: "api/v1/topic_management/bulk_import_topics",
+    updateTopic: "api/v1/topic_management/update_topic",
+    deleteTopic: "api/v1/topic_management/delete_topic",
+    instructorList: "api/v1/topic_management/instructor_list",
+    updateInstructor: "api/v1/topic_management/update_instructor",
+    cudosTopics: "api/v1/topic_management/cudos_topics",
+    importCudosTopics: "api/v1/topic_management/import_cudos_topics",
+    topicSchedules: "api/v1/topic_management/topic_schedules",
+    updateSchedule: "api/v1/topic_management/update_schedule",
+    addSchedule: "api/v1/topic_management/add_schedule",
+    addExtraClass: "api/v1/topic_management/add_extra_class",
+    updateMapping: "api/v1/topic_management/update_mapping",
+    addNewTopic: "api/v1/topic_management/add_new_topic"
   },
-
-  // quiz: {
-  //   // Meta dropdowns (GET)
-  //   curriculumList: "/manage_quiz/meta/curriculums",
-  //   semesterList: "/manage_quiz/meta/terms", 
-  //   courseList: "/manage_quiz/meta/courses",
-  //   sectionList: "/manage_quiz/meta/sections",
-  //   topics: "/manage_quiz/meta/topics",
-    
-  //   // CRUD (list=GET, create/post, delete, details=GET)
-  //   list: "/manage_quiz/list",
-  //   create: "/manage_quiz/create",
-  //   delete: (id: number) => `/manage_quiz/${id}`,
-  //   details: (id: number) => `/manage_quiz/${id}`,
-    
-  //   // Detail pages
-  //   students: (id: number) => `/manage_quiz/${id}/students`,
-  //   share: (id: number) => `/manage_quiz/${id}/share`,
-  // },
-
-  studentAssignmentReport: {
-    assignmentList: "/student_assignment/assignment_list",
-    report: "/student_assignment/report",
-  },
-
+  
   material: {
     createMaterial: "/api/v1/material/create_material",
     materialList: "/api/v1/material/material_list",
@@ -142,19 +122,56 @@ export const ApiEndpoint = {
   },
 
   quiz: {
-    list:    "/api/v1/manage-quiz/list",
-    create:  "/api/v1/manage-quiz/create",
-    delete:  (id: number) => `/api/v1/manage-quiz/${id}`,
-    details: (id: number) => `/api/v1/manage-quiz/${id}`,
-    students:(id: number) => `/api/v1/manage-quiz/${id}/students`,
-    share:   (id: number) => `/api/v1/manage-quiz/${id}/share`,
-    meta: {
-      curriculums: "/api/v1/manage-quiz/meta/curriculums",
-      terms:       "/api/v1/manage-quiz/meta/terms",
-      courses:     "/api/v1/manage-quiz/meta/courses",
-      sections:    "/api/v1/manage-quiz/meta/sections",
-      topics:      "/api/v1/manage-quiz/meta/topics",
+    list: "api/v1/manage_quiz/list",
+    details: (id: number) => `/api/v1/manage_quiz/${id}`,
+    create: "/api/v1/manage_quiz/create",
+    update: (id: number) => `/api/v1/manage_quiz/${id}`,
+    delete: (id: number) => `/api/v1/manage_quiz/${id}`,
+    question: {
+      create: (quiz_id: number) => `/api/v1/manage_quiz/${quiz_id}/question`,
+      update: (qq_id: number) => `/api/v1/manage_quiz/question/${qq_id}`,
+      delete: (qq_id: number) => `/api/v1/manage_quiz/question/${qq_id}`,
     },
+    share: (quiz_id: number) => `/api/v1/manage_quiz/${quiz_id}/share`,
+    students: (id: number) => `/api/v1/manage_quiz/students/${id}`,
+    topics: "/api/v1/manage_quiz/meta/topics",
+    options: "/api/v1/manage_quiz/meta/options",
+assignStudents: "/api/v1/manage_quiz/assign_students",
+deleteQuiz: "/api/v1/manage_quiz/delete_quiz/:id",
+getQuizQuestions: "/api/v1/manage_quiz/questions",
+getAssignedStudents: (quizId: number) => `/api/v1/manage_quiz/${quizId}/assigned-students`,
   },
 
+  studentAssignmentReport: {
+    assignmentList: "api/v1/student_assignment/assignment_list",
+    report: "api/v1/student_assignment/report",
+    export: "api/v1/student_assignment/export",
+  },
+
+  // ── Consolidated Absentees Report ──────────────────────────────────────────
+  consolidatedAbsenteesReport: {
+    departments: "api/v1/conso_absentees_report/departments",
+    programs: (id: number) => `api/v1/conso_absentees_report/programs/${id}`,
+    curriculum: (id: number) => `api/v1/conso_absentees_report/curriculum/${id}`,
+    terms: (id: number) => `api/v1/conso_absentees_report/terms/${id}`,
+    sections: (id: number) => `api/v1/conso_absentees_report/sections/${id}`,
+    dateInfo: "api/v1/conso_absentees_report/date-info",
+    report: "api/v1/conso_absentees_report/report",
+    drilldown: "api/v1/conso_absentees_report/drilldown",
+    exportPdf: "api/v1/conso_absentees_report/export/pdf",
+    exportXls: "api/v1/conso_absentees_report/export/xls",
+  },
+
+    topicCoverage: {
+    curriculum:   "api/v1/topic_coverage/curriculum",
+    terms:        (curriculumId: number) => `api/v1/topic_coverage/terms/${curriculumId}`,
+    courses:      "api/v1/topic_coverage/courses",
+    courseTopics: "api/v1/topic_coverage/course-topics",
+    exportPdf:    "api/v1/topic_coverage/export-pdf",
+  },
+
+    myClass: {
+    dropdowns: "api/v1/my-class/dropdowns",
+    classList: "api/v1/my-class/class-list",
+  },
 } as const;

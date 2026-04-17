@@ -3,6 +3,9 @@ export interface loginResponse {
   status: boolean;
   message: string;
   data: loginData;
+  user_id: number;
+  student_id?: number;
+  token?: string;
 }
 
 export interface loginPayload {

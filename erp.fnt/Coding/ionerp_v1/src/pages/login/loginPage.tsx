@@ -19,6 +19,7 @@ const LoginPage: React.FC = () => {
     LocalStorageHelper.removeAll();
   }, []);
 
+  
   const [showPassword, setShowPassword] = useState(false);
   // const [loginData, setLoginData] = useState<loginPayload>({
   //   role: "",
@@ -31,6 +32,12 @@ const LoginPage: React.FC = () => {
       try {
         const res = await login("main", data.username, data.password);
         if (res) {
+          console.log("Login response:", res);
+
+  // ✅ STORE student_id (VERY IMPORTANT)
+  const user = res as any;
+
+localStorage.setItem("student_id", user.student_id || user.user_id);
           navigate("/");
         } else {
           toast.error("Invalid credentials", {

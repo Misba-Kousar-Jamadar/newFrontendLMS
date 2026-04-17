@@ -1,133 +1,124 @@
-// @ts-nocheck
-
 import { useAxios } from "../../hooks/useAxios";
 import { ApiEndpoint } from "../../utils/ApiEndpoint/emsapiEndpoint";
 
+interface DropdownOption {
+  value: string | number;
+  label: string;
+}
+
+interface StudentReportRow {
+  id: number;
+  student_usn: string;
+  student_name: string;
+  secured_marks: number | string;
+}
+
+// Helper: extract array from any response shape customApiCall might return.
+// Backend sends: { status: true, data: [...] }  OR  customApiCall may unwrap to just [...]
+function extractArray(response: any): any[] {
+  if (Array.isArray(response))            return response;           // already an array
+  if (Array.isArray(response?.data))      return response.data;      // { data: [...] }
+  if (Array.isArray(response?.data?.data)) return response.data.data; // double-wrapped
+  return [];
+}
+
 export const useStudentAssignmentReportService = () => {
-  const api = useAxios("", {
+  const { customApiCall } = useAxios("", {
     method: "post",
     shouldFetch: false,
     loader: false,
   });
 
-  const getCurriculums = async () => {
+  // ── Assignment dropdown ───────────────────────────────────────────
+  // Backend: POST /api/v1/student_assignment/assignment_list
+  // Payload: { course_id, semester_id, academic_batch_id }
+  // Returns: { status: true, data: [{ value, label }, ...] }
+  const getAssignments = async (
+    course_id: number,
+    semester_id: number,
+    academic_batch_id: number
+  ): Promise<DropdownOption[]> => {
     try {
-      const response = await api.customApiCall({ url: ApiEndpoint.topic.curriculumList, method: "post" });
-      const transformed = (response || []).map((item) => ({
-        value: item.value || item.id || "",
-        label: item.label || item.academic_batch_desc || ""
-      }));
-      return transformed;
-    } catch (error) {
-      return [];
-    }
-  }; 
+      const response: any = await customApiCall(
+        ApiEndpoint.studentAssignmentReport.assignmentList,
+        "post",
+        { course_id, semester_id, academic_batch_id }
+      );
 
-  const getSemesters = async () => {
-    try {
-      const response = await api.customApiCall({ url: ApiEndpoint.topic.semesterList, method: "post" });
-      const transformed = (response || []).map((item) => ({
-        value: item.value || item.id || "",
-        label: item.label || item.semester_desc || `Semester ${item.semester}`
-      }));
-      return transformed;
-    } catch (error) {
-      return [];
-    }
-  };
+      const raw = extractArray(response);
 
-  const getCourses = async (curriculum_id?: number) => {
-    try {
-      const payload = curriculum_id ? { curriculum_id } : {};
-      const response = await api.customApiCall({ url: ApiEndpoint.topic.courseList, method: "post", data: payload });
-      const transformed = (response || []).map((item) => ({
-        value: item.value || item.crs_id || "",
-        label: item.label || item.crs_title || ""
+      return raw.map((item: any) => ({
+        value: String(item.value ?? item.lms_assignment_id ?? ""),
+        label: item.label ?? item.assignment_name ?? `Assignment ${item.lms_assignment_id ?? ""}`,
       }));
-      return transformed;
     } catch (error) {
+      console.error("getAssignments error:", error);
       return [];
     }
   };
 
-  const getSections = async (params: any = {}) => {
-    try {
-      const payload = {
-        course_id: params.course_id,
-        semester_id: params.semester_id,
-        academic_batch_id: params.curriculum_id
-      };
-      const response = await api.customApiCall({ url: ApiEndpoint.topic.sectionList, method: "post", data: payload });
-      const transformed = (response || []).map((item) => ({
-        value: item.value || item.id || "",
-        label: item.label || item.section || ""
-      }));
-      return transformed;
-    } catch (error) {
-      return [];
-    }
-  };
-
-  const getAssignments = async (course_id: number, semester_id: number) => {
-    try {
-      const payload = { course_id, semester_id };
-      const response = await api.customApiCall({ url: ApiEndpoint.studentAssignmentReport.assignmentList, method: "post", data: payload });
-      let data = [];
-      if (response && response.status === true) {
-        data = response.data || [];
-      } else if (Array.isArray(response)) {
-        data = response;
-      }
-      const transformed = data.map((item) => ({
-        value: item.assignment_id || item.lms_assignment_id || "",
-        label: item.assignment_name || ""
-      }));
-      return transformed;
-    } catch (error) {
-      return [];
-    }
-  };
-
+  // ── Student report ────────────────────────────────────────────────
+  // Backend: POST /api/v1/student_assignment/report
+  // Payload: { assignment_id }
+  // Returns: { status: true, data: [{ student_usn, student_name, secured_marks, ... }] }
   const getStudentReport = async (assignment_id: number) => {
-    try {
-      const payload = { lms_assignment_id: assignment_id };
-      const response = await api.customApiCall({ url: ApiEndpoint.studentAssignmentReport.report, method: "post", data: payload });
-      const data = response?.data || response || [];
-      const transformed = data.map((item, index) => ({
-        id: item.sl_no || index + 1,
-        usn: item.student_usn || "",
-        student_name: item.student_name || item.student_usn || `Student ${index + 1}`,
-        marks: item.marks || (item.secured_marks ? `${item.secured_marks}/50` : "0/50")
-      }));
-      return transformed;
-    } catch (error) {
-      return [];
-    }
-  };
+  try {
+    const response: any = await customApiCall(
+      ApiEndpoint.studentAssignmentReport.report,
+      "post",
+      { assignment_id }
+    );
 
-  const exportXLS = async (assignment_id: number, filters: any) => {
+    console.log("RAW API RESPONSE:", response);
+
+    // ✅ FORCE extraction
+    let dataArray = [];
+
+    if (Array.isArray(response)) {
+      dataArray = response;
+    } else if (Array.isArray(response?.data)) {
+      dataArray = response.data;
+    } else if (Array.isArray(response?.data?.data)) {
+      dataArray = response.data.data;
+    }
+
+    console.log("EXTRACTED DATA:", dataArray);
+
+    return dataArray.map((row: any, index: number) => ({
+      id: index + 1,
+      student_usn: row.student_usn ?? "",
+      student_name: row.student_name ?? row.student_usn ?? "N/A",
+      secured_marks: row.secured_marks ?? 0,
+    }));
+
+  } catch (error) {
+    console.error("getStudentReport error:", error);
+    return [];
+  }
+};
+  // ── Export Excel ────────────────────────────────────────────────────
+  // Backend: POST /api/v1/student_assignment/export  
+  // Payload: { assignment_id }
+  // Returns: FileResponse (Excel blob)
+  const exportReport = async (assignment_id: number, custompdfApiCall: any) => {
     try {
-      const payload = { 
-        lms_assignment_id: assignment_id,
-        curriculum_id: Number(filters.curriculum) || null,
-        semester_id: Number(filters.semester) || null,
-        course_id: Number(filters.course) || null,
-        section_id: Number(filters.section) || null,
-      };
-      await api.custompdfApiCall({ url: ApiEndpoint.studentAssignmentReport.report, method: "post", data: payload, loader: false });
+      await custompdfApiCall(
+        ApiEndpoint.studentAssignmentReport.export,
+        "post",
+        { assignment_id },
+        false,
+        "excel",
+        `assignment_report_${assignment_id}`
+      );
     } catch (error) {
+      console.error("exportReport error:", error);
       throw error;
     }
   };
 
   return {
-    getCurriculums,
-    getSemesters,
-    getCourses,
-    getSections,
     getAssignments,
     getStudentReport,
-    exportXLS,
+    exportReport
   };
 };
-

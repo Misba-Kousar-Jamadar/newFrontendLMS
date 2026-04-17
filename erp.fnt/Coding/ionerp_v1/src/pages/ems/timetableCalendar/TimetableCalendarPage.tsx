@@ -1,533 +1,710 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import axiosInstance from "../../../utils/api";
-import { toast } from "react-toastify";
+import React, { useState, useEffect, useCallback } from "react";
+import axios from "axios";
+import {
+  Copy,
+  RotateCcw,
+  Trash2,
+  Calendar as CalendarIcon,
+  X,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  WifiOff,
+} from "lucide-react";
+import { ApiEndpoint } from "../../../utils/ApiEndpoint/emsapiEndpoint";
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-interface CurriculumOption { id: number; label: string; }
-interface TermOption { id: number; label: string; }
-interface CourseOption { id: number; label: string; }
-interface SectionOption { id: number; label: string; }
-
+// ─── Types ────────────────────────────────────────────────────────────────────
 interface ScheduledClass {
   id: number;
-  date: string;
-  start_time: string;
-  end_time: string;
-  subject?: string;
-  course?: string;
-  room?: string;
-  instructor?: string;
-  status?: string;
-  [key: string]: any;
+  pgm_id: number;
+  dept_id: number;
+  academic_batch: string;
+  semester: number;
+  section: string;
+  date: string; // "YYYY-MM-DD"
+  start_time: string; // "08:30:00"
+  end_time: string; // "09:30:00"
+  crs_code: string;
+  faculty_id: number;
+  status: string;
+  batch_name: string;
 }
 
-type CalendarView = "month" | "week" | "day";
+interface GridSlot {
+  id: number;
+  subject: string;
+  time: string;
+  status: string;
+  batchName: string;
+  startTime: string;
+  endTime: string;
+  date: string;
+  section: string;
+  rawClass: ScheduledClass;
+}
 
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAY_NAMES_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// ─── Constants ────────────────────────────────────────────────────────────────
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 
-const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-  scheduled:   { bg: "#dbeafe", text: "#1e40af", border: "#93c5fd" },
-  completed:   { bg: "#d1fae5", text: "#065f46", border: "#6ee7b7" },
-  cancelled:   { bg: "#fee2e2", text: "#991b1b", border: "#fca5a5" },
-  ongoing:     { bg: "#fef3c7", text: "#92400e", border: "#fcd34d" },
-  default:     { bg: "#e0e7ff", text: "#3730a3", border: "#a5b4fc" },
+const PERIODS = [
+  { period: 1, start: "08:30", end: "09:30" },
+  { period: 2, start: "09:30", end: "10:30" },
+  { period: 3, start: "10:30", end: "11:30" },
+  { period: 4, start: "11:30", end: "12:30" },
+  { period: 5, start: "13:30", end: "14:30" },
+  { period: 6, start: "14:30", end: "15:30" },
+  { period: 7, start: "15:30", end: "16:30" },
+];
+
+const DAY_INDEX: Record<number, string> = {
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
 };
 
-function getStatusColor(status?: string) {
-  if (!status) return STATUS_COLORS.default;
-  const s = status.toLowerCase();
-  for (const key of Object.keys(STATUS_COLORS)) {
-    if (s.includes(key)) return STATUS_COLORS[key];
-  }
-  return STATUS_COLORS.default;
-}
+// Normalise "08:30:00" → "08:30"
+const toHHMM = (t: string) => t?.slice(0, 5) ?? "";
 
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-function startOfWeek(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay(); // 0=Sun
-  const diff = (day === 0 ? -6 : 1 - day); // go to Monday
-  d.setDate(d.getDate() + diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function addDays(date: Date, n: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + n);
-  return d;
-}
-
-function getMonthGrid(year: number, month: number): (Date | null)[][] {
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const startDow = firstDay.getDay(); // 0=Sun
-  const startOffset = startDow === 0 ? 6 : startDow - 1; // offset to Monday
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < startOffset; i++) cells.push(null);
-  for (let d = 1; d <= lastDay.getDate(); d++) cells.push(new Date(year, month, d));
-  while (cells.length % 7 !== 0) cells.push(null);
-  const grid: (Date | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) grid.push(cells.slice(i, i + 7));
-  return grid;
-}
-
-// ─── Slot Detail Modal ────────────────────────────────────────────────────────
-function SlotDetailModal({ cls, onClose }: { cls: ScheduledClass; onClose: () => void }) {
-  const color = getStatusColor(cls.status);
-  return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-      <div style={{ background: "#fff", borderRadius: 8, width: 400, maxWidth: "95%", boxShadow: "0 8px 32px rgba(0,0,0,0.2)" }}>
-        <div style={{ background: "#2c3e50", color: "#fff", padding: "10px 16px", borderRadius: "8px 8px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontWeight: 600, fontSize: 14 }}>Class Details</span>
-          <button onClick={onClose} style={{ background: "none", border: "none", color: "#fff", fontSize: 20, cursor: "pointer" }}>×</button>
-        </div>
-        <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
-          <Row label="Subject" value={cls.subject || cls.course || cls.crs_title || cls.subject_name || "—"} />
-          <Row label="Date" value={cls.date} />
-          <Row label="Time" value={`${cls.start_time || "—"} → ${cls.end_time || "—"}`} />
-          <Row label="Room" value={cls.room || cls.room_no || "—"} />
-          <Row label="Instructor" value={cls.instructor || cls.faculty_name || "—"} />
-          <Row label="Status"
-            value={
-              <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 3, background: color.bg, color: color.text, border: `1px solid ${color.border}`, fontWeight: 600 }}>
-                {cls.status || "Scheduled"}
-              </span>
-            } />
-        </div>
-        <div style={{ padding: "10px 20px", background: "#f8f9fa", borderRadius: "0 0 8px 8px", display: "flex", justifyContent: "flex-end" }}>
-          <button onClick={onClose} style={{ padding: "6px 16px", border: "1px solid #ccc", borderRadius: 3, fontSize: 13, cursor: "pointer" }}>Close</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: 8, fontSize: 13 }}>
-      <span style={{ fontWeight: 600, minWidth: 90, color: "#555" }}>{label}:</span>
-      <span style={{ color: "#222" }}>{value}</span>
-    </div>
-  );
-}
-
-// ─── Class chip ───────────────────────────────────────────────────────────────
-function ClassChip({ cls, onClick }: { cls: ScheduledClass; onClick: () => void }) {
-  const color = getStatusColor(cls.status);
-  const label = cls.subject || cls.course || cls.crs_title || cls.subject_name || "Class";
-  return (
-    <div onClick={onClick}
-      style={{
-        background: color.bg, color: color.text, border: `1px solid ${color.border}`,
-        borderRadius: 3, padding: "2px 5px", fontSize: 11, marginBottom: 2, cursor: "pointer",
-        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-        maxWidth: "100%",
-      }}
-      title={`${label} · ${cls.start_time || ""} – ${cls.end_time || ""}`}>
-      {cls.start_time && <span style={{ opacity: 0.75, marginRight: 3 }}>{cls.start_time}</span>}{label}
-    </div>
-  );
-}
+// Status → colour
+const STATUS_COLORS: Record<string, string> = {
+  active: "bg-blue-100 border-blue-400 text-blue-800",
+  completed: "bg-green-100 border-green-400 text-green-800",
+  cancelled: "bg-red-100 border-red-300 text-red-700",
+  pending: "bg-yellow-100 border-yellow-400 text-yellow-800",
+};
+const slotColor = (status: string) =>
+  STATUS_COLORS[status?.toLowerCase()] ??
+  "bg-gray-100 border-gray-300 text-gray-700";
 
 // ─── Component ────────────────────────────────────────────────────────────────
 const TimetableCalendarPage: React.FC = () => {
-  // ── Filter state ───────────────────────────────────────────────────────
-  const [curriculums, setCurriculums] = useState<CurriculumOption[]>([]);
-  const [terms, setTerms] = useState<TermOption[]>([]);
-  const [courses, setCourses] = useState<CourseOption[]>([]);
-  const [sections, setSections] = useState<SectionOption[]>([]);
+  // ── Filters
+  const [section, setSection] = useState<string>("A");
+  const [selectedDate, setSelectedDate] = useState<string>(
+    new Date().toISOString().split("T")[0],
+  );
 
-  const [selectedCurriculum, setSelectedCurriculum] = useState("");
-  const [selectedTerm, setSelectedTerm] = useState("");
-  const [selectedCourse, setSelectedCourse] = useState("");
-  const [selectedSection, setSelectedSection] = useState("");
-  const [selectedSectionName, setSelectedSectionName] = useState("");
-
-  // ── Calendar state ─────────────────────────────────────────────────────
-  const [view, setView] = useState<CalendarView>("month");
-  const [currentDate, setCurrentDate] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; });
-  const [focusedDate, setFocusedDate] = useState<Date>(new Date());
+  // ── Data
   const [classes, setClasses] = useState<ScheduledClass[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedClass, setSelectedClass] = useState<ScheduledClass | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // ── Load curriculums ───────────────────────────────────────────────────
-  useEffect(() => {
-    axiosInstance.get("/api/v1/manage-quiz/meta/curriculums")
-      .then((r: any) => {
-        const d = r.data?.data ?? r.data;
-        setCurriculums(Array.isArray(d) ? d.map((x: any) => ({
-          id: x.academic_batch_id,
-          label: x.academic_batch_desc || `${x.academic_year}`,
-        })) : []);
-      }).catch(() => {});
-  }, []);
+  // ── Slot modal
+  const [selectedSlot, setSelectedSlot] = useState<GridSlot | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string>("");
 
-  // ── Cascade Effect: Curriculum → Terms ────────────────────────────────
-  useEffect(() => {
-    setSelectedTerm(""); setSelectedCourse(""); setSelectedSection(""); setSelectedSectionName("");
-    setTerms([]); setCourses([]); setSections([]);
-    if (!selectedCurriculum) return;
-    axiosInstance.get("/api/v1/manage-quiz/meta/terms", { params: { academic_batch_id: Number(selectedCurriculum) } })
-      .then((r: any) => {
-        const d = r.data?.data ?? r.data;
-        setTerms(Array.isArray(d) ? d.map((x: any) => ({ id: x.semester_id, label: `${x.semester} - ${x.semester_desc}` })) : []);
-      }).catch(() => {});
-  }, [selectedCurriculum]);
+  // ── Action modals
+  const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  // ── Cascade Effect: Term → Courses ────────────────────────────────────
-  useEffect(() => {
-    setSelectedCourse(""); setSelectedSection(""); setSelectedSectionName(""); setCourses([]); setSections([]);
-    if (!selectedTerm) return;
-    axiosInstance.get("/api/v1/manage-quiz/meta/courses", { params: { academic_batch_id: Number(selectedCurriculum), semester_id: Number(selectedTerm) } })
-      .then((r: any) => {
-        const d = r.data?.data ?? r.data;
-        setCourses(Array.isArray(d) ? d.map((x: any) => ({ id: x.crs_id, label: `${x.crs_code} - ${x.crs_title}` })) : []);
-      }).catch(() => {});
-  }, [selectedTerm]);
+  // Copy Day state
+  const [copySourceDate, setCopySourceDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [copyTargetDate, setCopyTargetDate] = useState("");
 
-  // ── Cascade Effect: Course → Sections ────────────────────────────────
-  useEffect(() => {
-    setSelectedSection(""); setSelectedSectionName(""); setSections([]);
-    if (!selectedCourse) return;
-    axiosInstance.get("/api/v1/manage-quiz/meta/sections", { params: { academic_batch_id: Number(selectedCurriculum), semester_id: Number(selectedTerm) } })
-      .then((r: any) => {
-        const d = r.data?.data ?? r.data;
-        setSections(Array.isArray(d) ? d.map((x: any) => ({ id: x.section_id, label: x.section })) : []);
-      }).catch(() => {});
-  }, [selectedCourse]);
+  // Reset / Delete need a sem_time_table_id; use a text input for now
+  const [semTimetableId, setSemTimetableId] = useState<string>("");
 
-  // ── Fetch classes when section changes ────────────────────────────────
-  useEffect(() => {
-    if (!selectedSection || !selectedSectionName) { setClasses([]); return; }
-    fetchClasses();
-  }, [selectedSection, selectedSectionName]);
+  // Action loading/message
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
 
+  // ── Fetch scheduled classes
   const fetchClasses = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const r = await axiosInstance.get<any>("/api/v1/timetable/scheduled-classes", {
-        params: { section: selectedSectionName }
-      });
-      // Backend returns array directly (list endpoint with response_model=List[ScheduledClassOut])
-      const d = r.data;
-      const arr = Array.isArray(d) ? d : (Array.isArray(d?.data) ? d.data : []);
-      setClasses(arr);
-    } catch {
-      toast.error("Failed to load scheduled classes.");
-      setClasses([]);
-    } finally { setLoading(false); }
-  }, [selectedSection, selectedSectionName]);
+      const params: Record<string, string> = { section };
+      // Pass date only if the user picked one
+      if (selectedDate) params.date = selectedDate;
 
-  // ── Classes by date lookup ────────────────────────────────────────────
-  const classesByDate = useMemo(() => {
-    const map: Record<string, ScheduledClass[]> = {};
-    classes.forEach(c => {
-      if (!c.date) return;
-      const key = c.date.substring(0, 10);
-      if (!map[key]) map[key] = [];
-      map[key].push(c);
+      const res = await axios.get<ScheduledClass[]>(
+        ApiEndpoint.timetable.scheduledClasses,
+        { baseURL: "http://127.0.0.1:8000", params },
+      );
+      setClasses(res.data);
+    } catch (err: any) {
+      setError("Failed to load scheduled classes. Is the backend running?");
+    } finally {
+      setLoading(false);
+    }
+  }, [section, selectedDate]);
+
+  useEffect(() => {
+    fetchClasses();
+  }, [fetchClasses]);
+
+  // ── Map classes → grid
+  const getSlot = (day: string, period: number): GridSlot | null => {
+    const p = PERIODS[period - 1];
+    const match = classes.find((cls) => {
+      const dow = new Date(cls.date).getDay();
+      const dayName = DAY_INDEX[dow];
+      return dayName === day && toHHMM(cls.start_time) === p.start;
     });
-    return map;
-  }, [classes]);
-
-  const getClassesForDate = (d: Date) => {
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return classesByDate[key] || [];
+    if (!match) return null;
+    return {
+      id: match.id,
+      subject: match.crs_code,
+      time: `${toHHMM(match.start_time)} – ${toHHMM(match.end_time)}`,
+      status: match.status,
+      batchName: match.batch_name,
+      startTime: match.start_time,
+      endTime: match.end_time,
+      date: match.date,
+      section: match.section,
+      rawClass: match,
+    };
   };
 
-  // ── Navigation ────────────────────────────────────────────────────────
-  const navigate = (dir: 1 | -1) => {
-    if (view === "month") {
-      setCurrentDate(d => {
-        const n = new Date(d);
-        n.setMonth(n.getMonth() + dir);
-        return n;
+  // ── Summary counts
+  const totalClasses = classes.length;
+  const uniqueDates = new Set(classes.map((c) => c.date)).size;
+  const statusGroups = classes.reduce<Record<string, number>>((acc, c) => {
+    const s = c.status?.toLowerCase() ?? "unknown";
+    acc[s] = (acc[s] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  // ─── Actions ────────────────────────────────────────────────────────────
+  const handleCopyDay = async () => {
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.post(ApiEndpoint.timetable.copyDay, null, {
+        baseURL: "http://127.0.0.1:8000",
+        params: {
+          source_date: copySourceDate,
+          target_date: copyTargetDate,
+          section,
+        },
       });
-    } else if (view === "week") {
-      setCurrentDate(d => addDays(d, dir * 7));
-    } else {
-      setCurrentDate(d => addDays(d, dir));
+      setActionMsg(
+        `✅ Successfully copied classes from ${copySourceDate} to ${copyTargetDate}`,
+      );
+      fetchClasses();
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Copy failed"}`);
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  const goToday = () => setCurrentDate(new Date());
-
-  // ── Calendar label ────────────────────────────────────────────────────
-  const calendarLabel = useMemo(() => {
-    if (view === "month") return `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
-    if (view === "week") {
-      const ws = startOfWeek(currentDate);
-      const we = addDays(ws, 6);
-      if (ws.getMonth() === we.getMonth())
-        return `${MONTH_NAMES[ws.getMonth()]} ${ws.getDate()} – ${we.getDate()}, ${ws.getFullYear()}`;
-      return `${MONTH_NAMES[ws.getMonth()]} ${ws.getDate()} – ${MONTH_NAMES[we.getMonth()]} ${we.getDate()}, ${ws.getFullYear()}`;
+  const handleResetDates = async () => {
+    if (!semTimetableId) {
+      setActionMsg("❌ Please enter Timetable ID");
+      return;
     }
-    return `${DAY_NAMES_SHORT[(currentDate.getDay() + 6) % 7]}, ${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getDate()}, ${currentDate.getFullYear()}`;
-  }, [view, currentDate]);
-
-  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
-  const selectStyle: React.CSSProperties = { border: "1px solid #ccc", borderRadius: 3, padding: "5px 8px", fontSize: 13, width: "100%", background: "#fff" };
-  const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 500, color: "#333", marginBottom: 3, display: "block" };
-
-  // ── Month view ────────────────────────────────────────────────────────
-  const renderMonth = () => {
-    const grid = getMonthGrid(currentDate.getFullYear(), currentDate.getMonth());
-    return (
-      <div>
-        {/* Day headers */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", borderTop: "1px solid #ddd", borderLeft: "1px solid #ddd" }}>
-          {DAY_NAMES_SHORT.map(d => (
-            <div key={d} style={{ padding: "6px 0", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#555", background: "#f1f3f5", borderRight: "1px solid #ddd", borderBottom: "1px solid #ddd" }}>{d}</div>
-          ))}
-        </div>
-        {/* Weeks */}
-        {grid.map((week, wi) => (
-          <div key={wi} style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", borderLeft: "1px solid #ddd" }}>
-            {week.map((day, di) => {
-              const dayClasses = day ? getClassesForDate(day) : [];
-              const isToday = day ? isSameDay(day, today) : false;
-              const isCurrMonth = day ? day.getMonth() === currentDate.getMonth() : true;
-              return (
-                <div key={di}
-                  style={{
-                    minHeight: 80, borderRight: "1px solid #ddd", borderBottom: "1px solid #ddd",
-                    padding: 4, background: isToday ? "#eff6ff" : "#fff",
-                    opacity: isCurrMonth ? 1 : 0.4,
-                  }}>
-                  {day && (
-                    <>
-                      <div style={{
-                        fontSize: 12, fontWeight: isToday ? 700 : 400,
-                        width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                        background: isToday ? "#2563eb" : "transparent", color: isToday ? "#fff" : "#333",
-                        marginBottom: 2, cursor: "pointer",
-                      }}
-                        onClick={() => { setCurrentDate(day); setView("day"); }}>
-                        {day.getDate()}
-                      </div>
-                      {dayClasses.slice(0, 3).map(cls => (
-                        <ClassChip key={cls.id} cls={cls} onClick={() => setSelectedClass(cls)} />
-                      ))}
-                      {dayClasses.length > 3 && (
-                        <div style={{ fontSize: 10, color: "#888", paddingLeft: 2, cursor: "pointer" }}
-                          onClick={() => { setCurrentDate(day); setView("day"); }}>
-                          +{dayClasses.length - 3} more
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    );
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.patch(
+        `http://127.0.0.1:8000${ApiEndpoint.timetable.resetDates(Number(semTimetableId))}`,
+      );
+      setActionMsg("✅ Timetable dates reset successfully");
+      fetchClasses();
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Reset failed"}`);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  // ── Week view ─────────────────────────────────────────────────────────
-  const renderWeek = () => {
-    const ws = startOfWeek(currentDate);
-    const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
-    return (
-      <div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", borderTop: "1px solid #ddd", borderLeft: "1px solid #ddd" }}>
-          {days.map(day => (
-            <div key={day.toISOString()} style={{ borderRight: "1px solid #ddd", borderBottom: "1px solid #ddd", padding: "6px 8px", background: isSameDay(day, today) ? "#eff6ff" : "#f8f9fa", textAlign: "center" }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: "#666" }}>{DAY_NAMES_SHORT[(day.getDay() + 6) % 7]}</div>
-              <div style={{
-                fontSize: 18, fontWeight: 700,
-                color: isSameDay(day, today) ? "#2563eb" : "#222",
-                cursor: "pointer",
-              }} onClick={() => { setCurrentDate(day); setView("day"); }}>
-                {day.getDate()}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", borderLeft: "1px solid #ddd" }}>
-          {days.map(day => {
-            const dayClasses = getClassesForDate(day);
-            return (
-              <div key={day.toISOString()} style={{ minHeight: 150, borderRight: "1px solid #ddd", borderBottom: "1px solid #ddd", padding: 4, background: isSameDay(day, today) ? "#f0f7ff" : "#fff" }}>
-                {dayClasses.length === 0 && <p style={{ fontSize: 11, color: "#ccc", textAlign: "center", marginTop: 20 }}>No classes</p>}
-                {dayClasses.map(cls => (
-                  <ClassChip key={cls.id} cls={cls} onClick={() => setSelectedClass(cls)} />
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
+  const handleDeleteTimetable = async () => {
+    if (!semTimetableId) {
+      setActionMsg("❌ Please enter Timetable ID");
+      return;
+    }
+    setActionLoading(true);
+    setActionMsg(null);
+    try {
+      await axios.delete(
+        `http://127.0.0.1:8000${ApiEndpoint.timetable.deleteTimetable(Number(semTimetableId))}`,
+      );
+      setActionMsg("✅ Timetable deleted successfully");
+      setClasses([]);
+      setIsDeleteModalOpen(false);
+    } catch (e: any) {
+      setActionMsg(`❌ ${e.response?.data?.detail ?? "Delete failed"}`);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
-  // ── Day view ──────────────────────────────────────────────────────────
-  const renderDay = () => {
-    const dayClasses = getClassesForDate(currentDate);
-    // Sort by start_time
-    const sorted = [...dayClasses].sort((a, b) => (a.start_time || "").localeCompare(b.start_time || ""));
-
-    return (
-      <div style={{ padding: 16 }}>
-        {sorted.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "40px 0", color: "#aaa", fontSize: 14 }}>
-            <div style={{ fontSize: 40, marginBottom: 10 }}>📅</div>
-            <p>No scheduled classes for this day.</p>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {sorted.map(cls => {
-              const color = getStatusColor(cls.status);
-              const label = cls.subject || cls.course || cls.crs_title || cls.subject_name || "Class";
-              return (
-                <div key={cls.id} onClick={() => setSelectedClass(cls)}
-                  style={{ display: "flex", gap: 12, alignItems: "flex-start", background: color.bg, border: `1px solid ${color.border}`, borderRadius: 6, padding: "10px 14px", cursor: "pointer" }}>
-                  <div style={{ fontSize: 12, color: color.text, fontWeight: 600, minWidth: 90 }}>
-                    {cls.start_time || "—"}<br />
-                    <span style={{ fontWeight: 400, opacity: 0.8 }}>{cls.end_time}</span>
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, color: color.text, fontSize: 13 }}>{label}</div>
-                    {cls.room && <div style={{ fontSize: 12, color: "#666", marginTop: 2 }}>📍 {cls.room}</div>}
-                    {cls.instructor && <div style={{ fontSize: 12, color: "#666" }}>👤 {cls.instructor}</div>}
-                  </div>
-                  <div>
-                    <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 3, background: "#fff", color: color.text, border: `1px solid ${color.border}`, fontWeight: 600 }}>
-                      {cls.status || "Scheduled"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
-
+  // ─── Render ──────────────────────────────────────────────────────────────
   return (
-    <div style={{ padding: 16, fontFamily: "Arial, sans-serif" }}>
-      {/* ── Page header ── */}
-      <div style={{ background: "#2c3e50", color: "#fff", padding: "10px 16px", borderRadius: "4px 4px 0 0", fontWeight: 600, fontSize: 14 }}>
-        Timetable Calendar
+    <div className="p-6">
+      {/* Header */}
+      <div className="bg-[#1f4e5f] text-white px-4 py-2 rounded-t-md font-semibold text-sm flex items-center justify-between">
+        <span>Timetable Calendar</span>
+        <button
+          onClick={fetchClasses}
+          disabled={loading}
+          title="Refresh"
+          className="flex items-center gap-1 text-xs bg-white/10 hover:bg-white/20 px-2 py-1 rounded transition"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+          />
+          Refresh
+        </button>
       </div>
 
-      <div style={{ border: "1px solid #ddd", borderTop: "none", background: "#fff" }}>
-        {/* ── Filter Row ── */}
-        <div style={{ padding: 16, borderBottom: "1px solid #eee" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12, alignItems: "end" }}>
-            <div>
-              <label style={labelStyle}>Curriculum: <span style={{ color: "red" }}>*</span></label>
-              <select style={selectStyle} value={selectedCurriculum} onChange={e => setSelectedCurriculum(e.target.value)}>
-                <option value="">Select Curriculum</option>
-                {curriculums.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={labelStyle}>Term: <span style={{ color: "red" }}>*</span></label>
-              <select style={selectStyle} value={selectedTerm} onChange={e => setSelectedTerm(e.target.value)} disabled={!selectedCurriculum}>
-                <option value="">Select Term</option>
-                {terms.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={labelStyle}>Course: <span style={{ color: "red" }}>*</span></label>
-              <select style={selectStyle} value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)} disabled={!selectedTerm}>
-                <option value="">Select Course</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={labelStyle}>Section: <span style={{ color: "red" }}>*</span></label>
-              <select style={selectStyle} value={selectedSection} onChange={e => {
-                const opt = sections.find(s => String(s.id) === e.target.value);
-                setSelectedSection(e.target.value);
-                setSelectedSectionName(opt?.label ?? "");
-              }} disabled={!selectedCourse}>
-                <option value="">Select Section</option>
-                {sections.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-              </select>
+      <div className="border rounded-b-md bg-white p-4">
+        {/* ── Filters ── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Section
+            </label>
+            <select
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+              value={section}
+              onChange={(e) => setSection(e.target.value)}
+            >
+              {["A", "B", "C", "D"].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Date (filter by day)
+            </label>
+            <div className="relative">
+              <CalendarIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+              <input
+                type="date"
+                className="w-full border rounded pl-8 pr-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
             </div>
           </div>
-        </div>
-
-        {/* ── Calendar Toolbar ── */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", borderBottom: "1px solid #eee", flexWrap: "wrap", gap: 8 }}>
-          {/* Nav buttons */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <button onClick={() => navigate(-1)}
-              style={{ border: "1px solid #ccc", borderRadius: 3, padding: "4px 10px", cursor: "pointer", background: "#fff", fontSize: 15 }}>
-              ‹
-            </button>
-            <button onClick={() => navigate(1)}
-              style={{ border: "1px solid #ccc", borderRadius: 3, padding: "4px 10px", cursor: "pointer", background: "#fff", fontSize: 15 }}>
-              ›
-            </button>
-            <button onClick={goToday}
-              style={{ border: "1px solid #ccc", borderRadius: 3, padding: "4px 10px", cursor: "pointer", background: "#fff", fontSize: 13, fontWeight: 600 }}>
-              today
-            </button>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Timetable ID (for reset/delete)
+            </label>
+            <input
+              type="number"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#1f4e5f]"
+              placeholder="e.g. 1"
+              value={semTimetableId}
+              onChange={(e) => setSemTimetableId(e.target.value)}
+            />
           </div>
-
-          {/* Title */}
-          <div style={{ fontSize: 16, fontWeight: 700, color: "#2c3e50", flex: 1, textAlign: "center" }}>
-            {calendarLabel}
-            {loading && <span style={{ fontSize: 12, color: "#888", marginLeft: 8 }}>Loading...</span>}
-          </div>
-
-          {/* View toggles */}
-          <div style={{ display: "flex", border: "1px solid #ccc", borderRadius: 3, overflow: "hidden" }}>
-            {(["month", "week", "day"] as CalendarView[]).map(v => (
-              <button key={v} onClick={() => setView(v)}
-                style={{
-                  padding: "4px 14px", border: "none", cursor: "pointer", fontSize: 13,
-                  background: view === v ? "#2c3e50" : "#fff",
-                  color: view === v ? "#fff" : "#333",
-                  fontWeight: view === v ? 600 : 400,
-                  borderRight: v !== "day" ? "1px solid #ccc" : "none",
-                }}>
-                {v.charAt(0).toUpperCase() + v.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Calendar Body ── */}
-        <div style={{ minHeight: 400 }}>
-          {!selectedSection && !loading && (
-            <div style={{ textAlign: "center", padding: "40px 0", color: "#aaa", fontSize: 14 }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>📅</div>
-              <p>Select a Section above to view the timetable.</p>
-            </div>
-          )}
-          {selectedSection && !loading && view === "month" && renderMonth()}
-          {selectedSection && !loading && view === "week" && renderWeek()}
-          {selectedSection && !loading && view === "day" && renderDay()}
         </div>
 
         {/* ── Legend ── */}
-        {selectedSection && (
-          <div style={{ padding: "8px 16px", borderTop: "1px solid #eee", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#555" }}>Status:</span>
-            {Object.entries(STATUS_COLORS).map(([key, color]) => key !== "default" && (
-              <span key={key} style={{ fontSize: 11, display: "flex", alignItems: "center", gap: 4 }}>
-                <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: color.bg, border: `1px solid ${color.border}` }} />
-                <span style={{ color: "#555", textTransform: "capitalize" }}>{key}</span>
-              </span>
-            ))}
+        <div className="flex flex-wrap gap-3 mb-4">
+          {Object.entries(STATUS_COLORS).map(([type, cls]) => (
+            <div
+              key={type}
+              className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded border ${cls}`}
+            >
+              <span className="w-2 h-2 rounded-full bg-current opacity-70"></span>
+              <span className="capitalize">{type}</span>
+            </div>
+          ))}
+          <span className="text-xs text-gray-400 ml-2 self-center">
+            Click a slot for details
+          </span>
+        </div>
+
+        {/* ── Action Toolbar ── */}
+        <div className="flex flex-wrap items-center gap-2 mb-4 bg-gray-50 p-2 rounded-lg border border-gray-100">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mr-2 ml-1">
+            Management Actions
+          </span>
+          {actionMsg && (
+            <span
+              className={`text-xs ml-2 ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+            >
+              {actionMsg}
+            </span>
+          )}
+        </div>
+
+        {/* ── Loading / Error ── */}
+        {loading && (
+          <div className="flex items-center justify-center py-16 text-gray-400 gap-2">
+            <Loader2 className="w-5 h-5 animate-spin" />
+            <span className="text-sm">Loading scheduled classes…</span>
+          </div>
+        )}
+        {!loading && error && (
+          <div className="flex flex-col items-center justify-center py-12 text-red-500 gap-2">
+            <WifiOff className="w-8 h-8" />
+            <p className="text-sm font-medium">{error}</p>
+            <button
+              onClick={fetchClasses}
+              className="mt-2 text-xs px-3 py-1.5 bg-red-50 border border-red-200 rounded text-red-600 hover:bg-red-100"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* ── Timetable Grid ── */}
+        {!loading && !error && (
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-[#1f4e5f] text-white">
+                  <th className="border border-[#17404e] px-3 py-2.5 text-left font-semibold w-28">
+                    Period / Day
+                  </th>
+                  {DAYS.map((day) => (
+                    <th
+                      key={day}
+                      className="border border-[#17404e] px-2 py-2.5 text-center font-semibold min-w-[130px]"
+                    >
+                      {day}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PERIODS.map(({ period, start, end }) => (
+                  <tr
+                    key={period}
+                    className={period % 2 === 0 ? "bg-gray-50" : "bg-white"}
+                  >
+                    <td className="border border-gray-200 px-3 py-2 font-medium bg-gray-100 whitespace-nowrap">
+                      <div className="font-semibold text-[#1f4e5f]">
+                        P{period}
+                      </div>
+                      <div className="text-gray-400 text-[10px]">
+                        {start} – {end}
+                      </div>
+                    </td>
+                    {DAYS.map((day) => {
+                      const slot = getSlot(day, period);
+                      return (
+                        <td key={day} className="border border-gray-200 p-1">
+                          {slot ? (
+                            <button
+                              onClick={() => {
+                                setSelectedSlot(slot);
+                                setSelectedDay(day);
+                              }}
+                              className={`w-full text-left rounded border px-2 py-1.5 transition-all hover:shadow-sm hover:scale-[1.02] cursor-pointer ${slotColor(slot.status)}`}
+                            >
+                              <div className="font-semibold text-[11px] leading-tight truncate">
+                                {slot.subject}
+                              </div>
+                              <div className="text-[10px] mt-0.5 opacity-70 truncate">
+                                {slot.batchName}
+                              </div>
+                              <div className="text-[10px] opacity-60 capitalize">
+                                {slot.status}
+                              </div>
+                            </button>
+                          ) : (
+                            <div className="w-full h-10 rounded border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center">
+                              <span className="text-gray-300 text-[10px]">
+                                Free
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ── Empty state ── */}
+        {!loading && !error && classes.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-10 text-gray-400 gap-2 mt-4">
+            <CalendarIcon className="w-10 h-10 opacity-30" />
+            <p className="text-sm">
+              No scheduled classes found for Section {section} on {selectedDate}
+              .
+            </p>
+            <p className="text-xs">Try changing the date or section filter.</p>
+          </div>
+        )}
+
+        {/* ── Summary Stats ── */}
+        {!loading && !error && classes.length > 0 && (
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="rounded-lg border px-4 py-3 bg-blue-50 border-blue-200 text-blue-700">
+              <div className="text-xl font-bold">{totalClasses}</div>
+              <div className="text-xs mt-0.5 opacity-80">Total Classes</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-green-50 border-green-200 text-green-700">
+              <div className="text-xl font-bold">
+                {statusGroups["active"] ?? 0}
+              </div>
+              <div className="text-xs mt-0.5 opacity-80">Active</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-yellow-50 border-yellow-200 text-yellow-700">
+              <div className="text-xl font-bold">
+                {statusGroups["pending"] ?? 0}
+              </div>
+              <div className="text-xs mt-0.5 opacity-80">Pending</div>
+            </div>
+            <div className="rounded-lg border px-4 py-3 bg-gray-50 border-gray-200 text-gray-500">
+              <div className="text-xl font-bold">{uniqueDates}</div>
+              <div className="text-xs mt-0.5 opacity-80">Days Scheduled</div>
+            </div>
           </div>
         )}
       </div>
 
-      {/* ═══ Slot Detail Modal ═══ */}
-      {selectedClass && <SlotDetailModal cls={selectedClass} onClose={() => setSelectedClass(null)} />}
+      {/* ═══════════════════════════════════════════
+                MODAL — Slot Details
+            ═══════════════════════════════════════════════ */}
+      {selectedSlot && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div
+              className={`px-4 py-3 rounded-t-lg flex justify-between items-center ${slotColor(selectedSlot.status)}`}
+            >
+              <div>
+                <p className="font-semibold text-sm">{selectedSlot.subject}</p>
+                <p className="text-xs opacity-80 capitalize">
+                  {selectedSlot.status} — {selectedDay}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedSlot(null)}
+                className="text-current hover:opacity-75 text-xl leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                {[
+                  { label: "📚 Course Code", value: selectedSlot.subject },
+                  { label: "📅 Day", value: selectedDay },
+                  { label: "📆 Date", value: selectedSlot.date },
+                  {
+                    label: "⏰ Start Time",
+                    value: toHHMM(selectedSlot.startTime),
+                  },
+                  { label: "⏰ End Time", value: toHHMM(selectedSlot.endTime) },
+                  { label: "👥 Batch", value: selectedSlot.batchName },
+                  { label: "🔖 Section", value: selectedSlot.section },
+                  { label: "✅ Status", value: selectedSlot.status },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex items-start gap-3">
+                    <span className="text-xs text-gray-500 w-32 shrink-0">
+                      {label}
+                    </span>
+                    <span className="text-sm font-medium text-gray-800 capitalize">
+                      {value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex justify-end">
+              <button
+                onClick={() => setSelectedSlot(null)}
+                className="px-4 py-2 text-sm border rounded text-gray-600 hover:bg-gray-100"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Copy Class Day
+            ═══════════════════════════════════════════════ */}
+      {isCopyModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="bg-blue-600 px-4 py-3 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <Copy className="w-4 h-4" />
+                <h3 className="font-semibold text-sm">Copy Class Day</h3>
+              </div>
+              <button onClick={() => setIsCopyModalOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+                  Source Date (copy FROM)
+                </label>
+                <input
+                  type="date"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={copySourceDate}
+                  onChange={(e) => setCopySourceDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+                  Target Date (copy TO)
+                </label>
+                <input
+                  type="date"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={copyTargetDate}
+                  onChange={(e) => setCopyTargetDate(e.target.value)}
+                />
+              </div>
+              {actionMsg && (
+                <p
+                  className={`text-xs ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-5 py-4 bg-gray-50 flex gap-2">
+              <button
+                onClick={() => setIsCopyModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCopyDay}
+                disabled={actionLoading || !copyTargetDate}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                Copy Day
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Reset Timetable Dates
+            ═══════════════════════════════════════════════ */}
+      {isResetModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="bg-orange-500 px-4 py-3 flex justify-between items-center text-white">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-4 h-4" />
+                <h3 className="font-semibold text-sm">Reset Timetable Dates</h3>
+              </div>
+              <button onClick={() => setIsResetModalOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="bg-orange-50 p-3 rounded-lg flex gap-3 border border-orange-100">
+                <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
+                <p className="text-xs text-orange-700 leading-relaxed">
+                  This will clear all custom scheduled dates for Timetable ID:{" "}
+                  <strong>{semTimetableId || "—"}</strong>. This cannot be
+                  undone.
+                </p>
+              </div>
+              {actionMsg && (
+                <p
+                  className={`text-xs ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-5 py-4 bg-gray-50 flex gap-2">
+              <button
+                onClick={() => setIsResetModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleResetDates}
+                disabled={actionLoading || !semTimetableId}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-orange-500 rounded-lg hover:bg-orange-600 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-4 h-4" />
+                )}
+                Reset Dates
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════
+                MODAL — Delete Timetable
+            ═══════════════════════════════════════════════ */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-red-50">
+                <Trash2 className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-800 mb-2">
+                Delete Timetable?
+              </h3>
+              <p className="text-sm text-gray-500 leading-relaxed">
+                This will permanently delete Timetable ID{" "}
+                <strong>{semTimetableId || "—"}</strong> and all its scheduled
+                classes.
+              </p>
+              {actionMsg && (
+                <p
+                  className={`text-xs mt-3 ${actionMsg.startsWith("✅") ? "text-green-600" : "text-red-600"}`}
+                >
+                  {actionMsg}
+                </p>
+              )}
+            </div>
+            <div className="px-6 py-4 bg-gray-50 flex gap-3">
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white"
+              >
+                No, Keep it
+              </button>
+              <button
+                onClick={handleDeleteTimetable}
+                disabled={actionLoading || !semTimetableId}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                {actionLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+                Yes, Delete All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

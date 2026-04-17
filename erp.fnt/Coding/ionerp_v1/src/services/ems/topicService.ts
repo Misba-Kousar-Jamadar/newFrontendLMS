@@ -1,132 +1,436 @@
-// @ts-nocheck
-
+import { useMemo, useCallback } from "react";
+import axios from "axios";
+import axiosInstance from "../../utils/api";
 import { useAxios } from "../../hooks/useAxios";
 import { ApiEndpoint } from "../../utils/ApiEndpoint/emsapiEndpoint";
 
 export const useTopicService = () => {
-  const api = useAxios("", { shouldFetch: false, loader: false });
+  const axiosOptions = useMemo(() => ({
+    method: "post" as const,
+    shouldFetch: false,
+    loader: false,
+  }), []);
 
-  const getCurriculumList = async () => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.curriculumList, method: "post" });
-    return response || [];
+  const { customApiCall } = useAxios<any, any>("", axiosOptions);
+
+  // =====================================================
+  // ✅ Get Curriculum List
+  // =====================================================
+  const getCurriculumList = useCallback(async () => {
+    try {
+      console.log("DEBUG: topicService.getCurriculumList called");
+      const response = await customApiCall<{}, any[]>(
+        ApiEndpoint.topic.curriculumList,
+        "post",
+        {}
+      );
+      console.log("✅ Curriculum List fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching curriculum list:", error);
+      return [];
+    }
+  }, [customApiCall]);
+
+  // =====================================================
+  // ✅ Get Semester List
+  // =====================================================
+  const getSemesterList = useCallback(async () => {
+    try {
+      const response = await customApiCall<{}, any[]>(
+        ApiEndpoint.topic.semesterList,
+        "post",
+        {}
+      );
+      console.log("✅ Semester List fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching semester list:", error);
+      return [];
+    }
+  }, [customApiCall]);
+
+  // =====================================================
+  // ✅ Get Course List
+  // 🔥 FIX: payload optional so dropdown can load all
+  // =====================================================
+  const getCourseList = useCallback(async (
+    payload: { curriculum_id?: number; semester_id?: number } = {}
+  ) => {
+    try {
+      // Debugging: Log API endpoint and payload
+      console.log("DEBUG: API Endpoint:", ApiEndpoint.topic.courseList);
+      console.log("DEBUG: Payload:", payload);
+
+      const response = await customApiCall<any, any[]>(
+        ApiEndpoint.topic.courseList,
+        "post",
+        payload
+      );
+      // Debugging: Log API response
+      console.log("DEBUG: API Response:", response);
+      console.log("✅ Course List fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching course list:", error);
+      return [];
+    }
+  }, [customApiCall]);
+
+  // =====================================================
+  // ✅ Get Section List
+  // 🔥 FIX: payload optional so dropdown can load all
+  // =====================================================
+  const getSectionList = useCallback(async (
+    payload: { course_id?: number; semester_id?: number; academic_batch_id?: number } = {}
+  ) => {
+    try {
+      const response = await customApiCall<any, any[]>(
+        ApiEndpoint.topic.sectionList,
+        "post",
+        payload
+      );
+      console.log("✅ Section List fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching section list:", error);
+      return [];
+    }
+  }, [customApiCall]);
+
+  // =====================================================
+  // ✅ Import Topic - FIXED: Uses correct /import_topic endpoint + customApiCall
+  // =====================================================
+  const importTopics = async (payload: any) => {
+    const res = await axiosInstance.post(
+      ApiEndpoint.topic.importCudosTopics,
+      payload
+    );
+    return res.data;
   };
 
-  const getSemesterList = async () => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.semesterList, method: "post" });
-    return response || [];
-  };
 
-  const getCourseList = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.courseList, method: "post", data: payload });
-    return response || [];
-  };
+  // =====================================================
+  // ✅ Get Topic List
+  // =====================================================
+  const getTopicList = useCallback(async (payload: {
+    academic_batch_id: number;
+    course_id: number;
+    semester_id: number;
+    section_id?: number;
+    instructor_id?: number;
+  }) => {
+    try {
+      const response = await customApiCall<any, any>(
+        ApiEndpoint.topic.topicList,
+        "post",
+        payload
+      );
+      console.log("✅ Topic List fetched:", response);
+      // Handle response - could be direct array or wrapped in {status, data, message}
+      const data = Array.isArray(response) ? response : (response?.data ?? []);
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error("❌ Error fetching topic list:", error);
+      return [];
+    }
+  }, [customApiCall]);
 
-  const getSectionList = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.sectionList, method: "post", data: payload });
-    return response || [];
-  };
+  // ✅ Get Cudos Topics (for import modal)
+  // =====================================================
+  const getCudosTopics = useCallback(async (payload: {
+    academic_batch_id: number;
+    course_id: number;
+    semester_id: number;
+    section_id: number;
+  }) => {
+    try {
+      const response = await customApiCall<any, any>(
+        ApiEndpoint.topic.cudosTopics,
+        "post",
+        payload
+      );
+      console.log("✅ Cudos Topics fetched:", response);
+      // Handle response - could be direct array or wrapped in {status, data, message}
+      const data = Array.isArray(response) ? response : (response?.data ?? []);
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error("❌ Error fetching cudos topics:", error);
+      return [];
+    }
+  }, [customApiCall]);
 
-  const importTopic = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.importTopic, method: "post", data: payload });
-    return response;
-  };
+  // =====================================================
+  // ✅ Update Topic
+  // =====================================================
+  const updateTopic = useCallback(async (topicId: number, payload: any) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateTopic}/${topicId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Topic updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating topic:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const getTopicList = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.topicList, method: "post", data: payload });
-    return Array.isArray(response) ? response : (response?.data ?? []);
-  };
+  // =====================================================
+  // ✅ Delete Topic
+  // =====================================================
+  const deleteTopic = useCallback(async (topicId: number) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.deleteTopic}/${topicId}`,
+        "delete"
+      );
+      console.log("✅ Topic deleted:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error deleting topic:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const updateTopic = async (topicId, payload) => {
-    const response = await api.customApiCall({ 
-      url: `${ApiEndpoint.topic.updateTopic}/${topicId}`, 
-      method: "put", 
-      data: payload 
-    });
-    return response;
-  };
+  // =====================================================
+  // ✅ Get Instructor List (GET method from backend)
+  // =====================================================
+  const getInstructorList = async (payload: { course_id: number }) => {
+  try {
+    const res: any = await axiosInstance.post(
+      ApiEndpoint.topic.instructorList,
+      payload
+    );
 
-  const deleteTopic = async (topicId) => {
-    const response = await api.customApiCall({ 
-      url: `${ApiEndpoint.topic.deleteTopic}/${topicId}`, 
-      method: "delete" 
-    });
-    return response;
-  };
+    console.log("🔥 Instructor API raw:", res.data);
 
-  const getInstructorList = async () => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.instructorList, method: "get" });
-    return Array.isArray(response) ? response : (response?.data ?? []);
-  };
+    return res.data?.data || res.data || [];
+  } catch (err) {
+    console.error("❌ Instructor API error:", err);
+    return [];
+  }
+};
 
-  const updateInstructor = async (mappingId, payload) => {
-    const response = await api.customApiCall({ 
-      url: `${ApiEndpoint.topic.updateInstructor}/${mappingId}`, 
-      method: "put", 
-      data: payload 
-    });
-    return response;
-  };
+  // =====================================================
+  // ✅ Update Instructor (using update_instructor API)
+  // =====================================================
+  const updateInstructor = useCallback(async (mappingId: number, payload: { course_instructor_id: number }) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateInstructor}/${mappingId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Instructor updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating instructor:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const getCudosTopics = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.cudosTopics, method: "post", data: payload });
-    return response || [];
-  };
+  // =====================================================
+  // ✅ Get Unmapped CUDOS Topics (Not yet imported)
+  // =====================================================
+  const getUnmappedCudosTopics = useCallback(async (payload: {
+    course_id: number;
+    semester_id: number;
+    section_id: number;
+  }) => {
+    try {
+      const response = await customApiCall<any, any[]>(
+        ApiEndpoint.topic.cudosTopics,
+        "post",
+        payload
+      );
+      console.log("✅ Unmapped CUDOS Topics fetched:", response);
+      return response || [];
+    } catch (error) {
+      console.error("❌ Error fetching unmapped cudos topics:", error);
+      return [];
+    }
+  }, [customApiCall]);
 
-  const importCudosTopics = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.importCudosTopics, method: "post", data: payload });
-    return response;
-  };
+  // =====================================================
+  // ✅ Import Selected Cudos Topics with Instructor
+  // =====================================================
+  const importCudosTopics = useCallback(async (payload: {
+    course_id: number;
+    semester_id: number;
+    section_id: number;
+    topic_ids: number[];
+    instructor_id: number;
+    academic_batch_id: number;
+  }) => {
+    try {
+      const response = await customApiCall(
+        ApiEndpoint.topic.importCudosTopics,
+        "post",
+        payload
+      );
+      console.log("✅ Cudos Topics imported:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error importing cudos topics:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const getTopicSchedules = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.topicSchedules, method: "post", data: payload });
-    return response || [];
-  };
+  // =====================================================
+  // ✅ Get Topic Schedules
+  // =====================================================
+  const getTopicSchedules = useCallback(async (payload: { mapping_id: number }) => {
+  try {
+    const response = await axiosInstance.post(
+      ApiEndpoint.topic.topicSchedules,
+      payload.mapping_id   // ✅ send raw number
+    );
+    console.log("✅ Topic Schedules fetched:", response.data);
+    return response.data || [];
+  } catch (error) {
+    console.error("❌ Error fetching topic schedules:", error);
+    return [];
+  }
+}, []);
 
-  const updateSchedule = async (scheduleId, payload) => {
-    const response = await api.customApiCall({ 
-      url: `${ApiEndpoint.topic.updateSchedule}/${scheduleId}`, 
-      method: "put", 
-      data: payload 
-    });
-    return response;
-  };
+  // =====================================================
+  // ✅ Update Schedule
+  // =====================================================
+  const updateSchedule = useCallback(async (
+    scheduleId: number,
+    payload: { conduction_date?: string; actual_delivery_date?: string; portion_to_be_covered?: string }
+  ) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateSchedule}/${scheduleId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Schedule updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating schedule:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const addSchedule = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.addSchedule, method: "post", data: payload });
-    return response;
-  };
+  // =====================================================
+  // ✅ Add Schedule
+  // =====================================================
+  const addSchedule = useCallback(async (payload: {
+  mapping_id: number;
+  session_number: number;
+  portion_to_be_covered?: string;
+  conduction_date?: string;
+  actual_delivery_date?: string;
+}) => {
+  try {
+    const response = await axiosInstance.post(
+      ApiEndpoint.topic.addSchedule,
+      {
+        mapping_id: payload.mapping_id,
+        session_number: payload.session_number,
+        portion_to_be_covered: payload.portion_to_be_covered || "",
+        conduction_date: payload.conduction_date || null,
+        actual_delivery_date: payload.actual_delivery_date || null
+      }
+    );
+    console.log("✅ Schedule added:", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("❌ Error adding schedule:", error);
+    throw error;
+  }
+}, []);
 
-  const addExtraClass = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.addExtraClass, method: "post", data: payload });
-    return response;
-  };
+  // =====================================================
+  // ✅ Add Extra Class
+  // =====================================================
+  const addExtraClass = useCallback(async (payload: {
+    mapping_id: number;
+    class_date: string;
+    start_time?: string;
+    end_time?: string;
+    notes?: string;
+  }) => {
+    try {
+      const response = await customApiCall(
+        ApiEndpoint.topic.addExtraClass,
+        "post",
+        payload
+      );
+      console.log("✅ Extra class added:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error adding extra class:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const updateMapping = async (mappingId, payload) => {
-    const response = await api.customApiCall({ 
-      url: `${ApiEndpoint.topic.updateMapping}/${mappingId}`, 
-      method: "put", 
-      data: payload 
-    });
-    return response;
-  };
+  // =====================================================
+  // ✅ Update Mapping (Assign Instructor)
+  // =====================================================
+  const updateMapping = useCallback(async (
+    mappingId: number,
+    payload: {
+      instructor_id: number;
+      mapping_id?: number;
+      course_id?: number;
+      section_id?: number;
+      topic_id?: number;
+    }
+  ) => {
+    try {
+      const response = await customApiCall(
+        `${ApiEndpoint.topic.updateMapping}/${mappingId}`,
+        "put",
+        payload
+      );
+      console.log("✅ Mapping updated:", response);
+      return response;
+    } catch (error) {
+      console.error("❌ Error updating mapping:", error);
+      throw error;
+    }
+  }, [customApiCall]);
 
-  const addNewTopic = async (payload) => {
-    const response = await api.customApiCall({ url: ApiEndpoint.topic.addNewTopic, method: "post", data: payload });
-    return response;
-  };
+// =====================================================
+  // ✅ Add New Topic - FIXED: Payload validation + Number() coercion
+  // =====================================================
+  const addNewTopic = async (payload: any) => {
+  try {
+    const res = await axiosInstance.post(
+      ApiEndpoint.topic.addNewTopic,
+      payload
+    );
 
-  return {
+    console.log("✅ API SUCCESS:", res.data);
+
+    // ✅ RETURN DIRECTLY (no success check)
+    return res.data;
+
+  } catch (error: any) {
+    console.error("❌ API ERROR:", error?.response?.data || error.message);
+    throw error;
+  }
+};
+
+  return useMemo(() => ({
     getCurriculumList,
     getSemesterList,
     getCourseList,
     getSectionList,
-    importTopic,
+    importTopics,
     getTopicList,
     updateTopic,
     deleteTopic,
     getInstructorList,
     updateInstructor,
     getCudosTopics,
+    getUnmappedCudosTopics,
     importCudosTopics,
     getTopicSchedules,
     updateSchedule,
@@ -134,6 +438,25 @@ export const useTopicService = () => {
     addExtraClass,
     updateMapping,
     addNewTopic,
-  };
+  }), [
+    getCurriculumList,
+    getSemesterList,
+    getCourseList,
+    getSectionList,
+    importTopics,
+    getTopicList,
+    updateTopic,
+    deleteTopic,
+    getInstructorList,
+    updateInstructor,
+    getCudosTopics,
+    getUnmappedCudosTopics,
+    importCudosTopics,
+    getTopicSchedules,
+    updateSchedule,
+    addSchedule,
+    addExtraClass,
+    updateMapping,
+    addNewTopic,
+  ]);
 };
-

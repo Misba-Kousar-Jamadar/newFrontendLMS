@@ -88,6 +88,10 @@ const AppRoutes: React.FC = () => {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
+
+    
+
+    
   );
 };
 

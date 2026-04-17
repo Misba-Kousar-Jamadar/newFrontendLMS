@@ -1,6 +1,5 @@
-import { Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "../pages/ems/home";
-
 // import Bos from "../pages/ioncudos/configuration/bos/Bos";
 // import AddExistingUser from "../pages/ioncudos/configuration/bos/AddExistingUser";
 // import AddNewMember from "../pages/ioncudos/configuration/bos/AddNewMember";
@@ -17,7 +16,7 @@ import DepartmentPage from "../pages/ems/configuration/departmentDetail/departme
 // import AcademicBatchPage from "../pages/ems/academics/academicBatch/academicBatchPage";
 // import SemesterPage from "../pages/ems/academics/semester/semesterPage";
 // import AcademicCalenderForm from "../pages/ems/academics/academicCalendar/academicCalenderForm";
-//import { Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 // import CoursePage from "../pages/ems/academics/course/coursePage";
 // import CourseForm from "../pages/ems/academics/course/courseForm";
 // import UpdateCourseForm from "../pages/ems/academics/course/updatecourseForm";
@@ -104,11 +103,15 @@ import TimetableListPage from "../pages/ems/configuration/timetable/timetableLis
 
 import ReceiveAnnouncementPage from "../pages/ems/receiveAnnouncement/ReceiveAnnouncementPage";
 import SendAnnouncementPage from "../pages/ems/sendAnnouncement/SendAnnouncementPage";
-import AttendanceReportPage from "../pages/ems/attendanceReport/AttendanceReportPage";
 import ManageAssignmentPage from "../pages/ems/manageAssignment/ManageAssignmentPage";
 import CurriculumManagementPage from "../pages/CurriculumManagement/CurriculumManagementPage";
 import AttendanceManagementPage from "../pages/AttendanceManagement/AttendanceManagementPage";
 import StudentAssignmentReport from "../pages/ems/studentAssignmentReport/StudentAssignmentReport";
+import ConsolidatedAbsenteesReport from "../pages/ems/consolidatedAbsenteesReport/ConsolidatedAbsenteesReport";
+import ManageStudentPage from "../pages/ems/manageQuiz/ManageStudentPage";
+import TopicCoverageAndTracking from "../pages/ems/TopicCoverageAndTracking/TopicCoverageAndTracking";
+import MyClass from "../pages/ems/student_myClass/MyClass";
+
 export const EMSROUTE = [
   {
     name: "Home",
@@ -246,6 +249,7 @@ export const EMSROUTE = [
         roles: [],
         element: ManageQuizPage,
       },
+      
       {
         name: "Receive Announcement",
         href: "receive-announcement",
@@ -257,12 +261,6 @@ export const EMSROUTE = [
         href: "send-announcement",
         roles: [],
         element: SendAnnouncementPage,
-      },
-      {
-        name: "Attendance Report",
-        href: "attendance-report",
-        roles: [],
-        element: AttendanceReportPage,
       },
       {
         name: "Manage Assignment",
@@ -286,6 +284,7 @@ export const EMSROUTE = [
   },
 
 
+
   {
     name: "Reports",
     href: "",
@@ -298,7 +297,33 @@ export const EMSROUTE = [
         roles: [],
         element: StudentAssignmentReport,
       },
-   
+      {
+        name: "Consolidated Absentees Report",
+        href: "consolidated-absentees-report",
+        roles: [],
+        element: ConsolidatedAbsenteesReport,
+      },
+      {
+        name: "Topic Coverage And Tracking",
+        href: "topic-coverage-and-tracking",
+        roles: [],
+        element: TopicCoverageAndTracking,
+      }
+    ],
+  },
+
+  {
+    name: "Student",
+    href: "",
+    element: Outlet,
+    roles: [],
+    subItems: [
+      {
+        name: "My Class",
+        href: "my-class",
+        roles: [],
+        element: MyClass,
+      }
     ],
   },
   // {

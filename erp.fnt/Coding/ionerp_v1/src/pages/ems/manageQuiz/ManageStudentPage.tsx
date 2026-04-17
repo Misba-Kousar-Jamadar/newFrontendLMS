@@ -1,192 +1,192 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useManageQuizService } from '../../../services/ems/manageQuizService';
-import type { QuizDetails, QuizStudent } from '../../../types/ems/quiz';
+import { useManageQuizService } from './manageQuizService';
+import { toast } from "react-toastify";
 
 export default function ManageStudentPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const service = useManageQuizService();
-  
-  const [quizDetails, setQuizDetails] = useState<QuizDetails | null>(null);
-  const [students, setStudents] = useState<QuizStudent[]>([]);
-  const [selectedStudents, setSelectedStudents] = useState(new Set<number>());
-  const [searchTerm, setSearchTerm] = useState('');
+
+  const [quizDetails, setQuizDetails] = useState<any>(null);
+  const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [search, setSearch] = useState("");
+  const [selectedStudents, setSelectedStudents] = useState<Set<number>>(new Set());
+
+  // ✅ LOAD DATA
   const loadData = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
+
     try {
+      setLoading(true);
+
       const details = await service.getQuizDetails(Number(id));
-      const studentList = await service.getStudents(Number(id));
       setQuizDetails(details);
-      setStudents(studentList);
-      // Pre-select students who are already mapped
-      setSelectedStudents(new Set(studentList.map((s: QuizStudent) => s.ssd_id)));
-    } catch (error) {
-      console.error("Failed to load students:", error);
+
+      const studentList: any = await service.getStudents(Number(id));
+
+      const arr = Array.isArray(studentList)
+        ? studentList
+        : studentList?.data || studentList?.items || [];
+
+      setStudents(arr);
+      setSelectedStudents(new Set());
+
+    } catch (e) {
+      console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [id, service]);
+  }, [id]);
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [id]);
 
-  const toggleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.checked) {
-      setSelectedStudents(new Set(students.map((s: QuizStudent) => s.ssd_id)));
+  // ✅ SEARCH FILTER (WORKING)
+  const filteredStudents = students.filter((s: any) =>
+    (s.usn || "").toLowerCase().includes(search.toLowerCase()) ||
+    (s.name || "").toLowerCase().includes(search.toLowerCase())
+  );
+
+  // ✅ TOGGLE SINGLE (WORKING)
+  const toggleStudent = (studentId: number) => {
+    setSelectedStudents(prev => {
+      const newSet = new Set(prev);
+
+      if (newSet.has(studentId)) {
+        newSet.delete(studentId);
+      } else {
+        newSet.add(studentId);
+      }
+
+      return newSet;
+    });
+  };
+
+  // ✅ SELECT ALL (WORKING)
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const allIds = filteredStudents.map(s => s.student_id);
+      setSelectedStudents(new Set(allIds));
     } else {
       setSelectedStudents(new Set());
     }
   };
 
-  const toggleStudent = (ssd_id: number) => {
-    const next = new Set(selectedStudents);
-    if (next.has(ssd_id)) next.delete(ssd_id);
-    else next.add(ssd_id);
-    setSelectedStudents(next);
-  };
-
+  // ✅ SAVE (VALIDATION FIXED)
   const handleSave = async () => {
+    if (selectedStudents.size === 0) {
+      toast.warning("Please select at least one student");
+      return;
+    }
+
     try {
-      await service.shareQuiz(Number(id), { created_by: 1 }); // Backend handles the actual sharing logic based on sections
-      alert("Students shared successfully!");
-      navigate('/ems/manageQuiz');
-    } catch (error) {
-      console.error("Failed to save students:", error);
-      alert("Failed to share quiz with students.");
+      await service.assignStudents({
+        quiz_id: Number(id),
+        students: Array.from(selectedStudents)
+      });
+
+      toast.success("Students assigned successfully");
+      navigate("/ems/manageQuiz");
+
+    } catch (e) {
+      console.error(e);
+      toast.error("Error assigning students");
     }
   };
 
-  const filteredStudents = students.filter((s: QuizStudent) => 
-    (s.student_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (s.student_usn || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  if (loading) return <div className="p-6">Loading...</div>;
 
-  if (loading) return <div className="p-6 flex justify-center items-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1f4e5f]"></div></div>;
-  if (!quizDetails) return <div className="p-6">Quiz not found</div>;
-
-  const { quiz } = quizDetails;
+  const quiz = quizDetails?.quiz;
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col max-w-6xl mx-auto">
-        <div className="bg-[#1f4e5f] text-white px-6 py-3 flex justify-between items-center">
-          <h1 className="text-lg font-semibold">Manage Student Information</h1>
-          <button onClick={() => navigate('/ems/manageQuiz')} className="text-white/80 hover:text-white">✕</button>
+      <div className="bg-white rounded-lg shadow max-w-6xl mx-auto">
+
+        {/* HEADER */}
+        <div className="bg-[#1f4e5f] text-white px-6 py-3 flex justify-between">
+          <h2>Manage Student Information</h2>
+          <button onClick={() => navigate('/ems/manageQuiz')}>✕</button>
         </div>
 
-        <div className="p-6 flex-1 overflow-y-auto">
-          {/* Quiz Info Header */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-y-4 gap-x-8 mb-8 text-sm border-b pb-6 bg-gray-50 p-4 rounded-lg">
-            <div>
-              <p className="text-gray-500 mb-1">Academic Batch:</p>
-              <p className="font-semibold">{quiz.academic_batch_id}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 mb-1">Semester:</p>
-              <p className="font-semibold">{quiz.semester_id}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 mb-1">Course:</p>
-              <p className="font-semibold">{quiz.crs_id}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 mb-1">Quiz Title:</p>
-              <p className="font-semibold">{quiz.quiz_title}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 mb-1">Quiz Info:</p>
-              <p className="font-semibold">{quiz.quiz_title}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 mb-1">Duration:</p>
-              <p className="font-semibold">{quiz.duration} Mins.</p>
-            </div>
+        <div className="p-6">
+
+          {/* QUIZ INFO */}
+          <div className="grid grid-cols-2 gap-4 text-sm border p-4 rounded mb-6 bg-gray-50">
+            <div><b>Curriculum:</b> {quiz?.academic_batch_id}</div>
+            <div><b>Term:</b> {quiz?.semester_id}</div>
+            <div><b>Course:</b> {quiz?.crs_id}</div>
+            <div><b>Quiz Title:</b> {quiz?.quiz_title}</div>
           </div>
 
-          {/* Search */}
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="font-semibold text-gray-700">Mapped Students ({students.length})</h3>
-            <div className="relative">
-              <input 
-                type="text" 
-                placeholder="Search by USN or Student Name"
-                className="border border-gray-300 rounded-md px-3 py-1.5 text-sm w-80 focus:ring-1 focus:ring-blue-500 focus:outline-none"
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
+          {/* SEARCH */}
+          <input
+            type="text"
+            placeholder="Search by USN or Student Name"
+            className="border px-3 py-2 w-full rounded mb-4"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
 
-          {/* Students Table */}
-          <div className="border border-gray-200 rounded-lg overflow-hidden shadow-sm">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-100 border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3 w-10">
-                    <input 
-                      type="checkbox" 
-                      onChange={toggleSelectAll}
-                      checked={selectedStudents.size === students.length && students.length > 0}
+          {/* TABLE */}
+          <table className="w-full border text-sm">
+            <thead className="bg-gray-100">
+              <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    checked={
+                      filteredStudents.length > 0 &&
+                      filteredStudents.every(s =>
+                        selectedStudents.has(s.student_id)
+                      )
+                    }
+                    onChange={(e) => handleSelectAll(e.target.checked)}
+                  />
+                </th>
+                <th>USN</th>
+                <th>Name</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredStudents.map((s, i) => (
+                <tr key={i}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedStudents.has(s.student_id)}
+                      onChange={() => toggleStudent(s.student_id)}
                     />
-                  </th>
-                  <th className="px-4 py-3">USN</th>
-                  <th className="px-4 py-3">Student Name</th>
-                  <th className="px-4 py-3 text-center">Answer Count</th>
-                  <th className="px-4 py-3 text-center">Status</th>
+                  </td>
+                  <td>{s.usn}</td>
+                  <td>{s.name}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {filteredStudents.length > 0 ? (
-                  filteredStudents.map(student => (
-                    <tr key={student.ssd_id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3">
-                        <input 
-                          type="checkbox" 
-                          checked={selectedStudents.has(student.ssd_id)}
-                          onChange={() => toggleStudent(student.ssd_id)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 font-medium">{student.student_usn}</td>
-                      <td className="px-4 py-3">{student.student_name || 'N/A'}</td>
-                      <td className="px-4 py-3 text-center">{student.answer_count}</td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${student.answer_count > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                          {student.answer_count > 0 ? 'Attempted' : 'Not Attempted'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-gray-500">No students found</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        <div className="p-4 bg-gray-50 border-t flex justify-end gap-3">
-          <button 
+        {/* FOOTER */}
+        <div className="p-4 flex justify-end gap-3 border-t">
+          <button
             onClick={handleSave}
-            className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition-colors font-medium"
+            className="bg-blue-600 text-white px-5 py-2 rounded"
           >
-            Share Quiz
+            Save
           </button>
-          <button 
+          <button
             onClick={() => navigate('/ems/manageQuiz')}
-            className="bg-white border border-gray-300 text-gray-700 px-6 py-2 rounded-md hover:bg-gray-50 transition-colors font-medium"
+            className="border px-5 py-2 rounded"
           >
             Close
           </button>
         </div>
+
       </div>
     </div>
   );
 }
-

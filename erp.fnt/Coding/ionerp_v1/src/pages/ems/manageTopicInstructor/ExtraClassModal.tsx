@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useTopicService } from "../../../services/ems/topicService";
 
+import { toast } from "react-toastify";
+
 interface ExtraClassModalProps {
   mapping_id: number;
   close: () => void;
@@ -16,7 +18,7 @@ export default function ExtraClassModal({ mapping_id, close, refresh }: ExtraCla
 
   const addExtraClass = async () => {
     if (!date) {
-      alert("Please select a date");
+      toast("Please select a date");
       return;
     }
 
@@ -27,12 +29,12 @@ export default function ExtraClassModal({ mapping_id, close, refresh }: ExtraCla
         class_date: date,
         notes: notes
       });
-      alert("Extra class added successfully");
+      toast("Extra class added successfully");
       refresh();
       close();
     } catch (error) {
       console.error("Error adding extra class:", error);
-      alert("Error adding extra class");
+      toast("Error adding extra class");
     } finally {
       setLoading(false);
     }
